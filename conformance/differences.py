@@ -8,21 +8,28 @@ import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 
 from .shapes import (
     SET_OPERATORS,
+    Call,
     Crashed,
     Group,
     Insert,
     InsertMany,
+    Math,
     Number,
     Outcome,
+    Query,
     Read,
     Refused,
     Rows,
     Step,
     Update,
+    Upsert,
+    Window,
     conditions_in,
+    expressions_in,
 )
 
 KINDS = {
@@ -46,7 +53,7 @@ class Difference:
 
 
 def _texts_written(step: Step) -> list[object]:
-    if isinstance(step, Insert | Update):
+    if isinstance(step, Insert | Update | Upsert):
         return list(step.values.values())
     if isinstance(step, InsertMany):
         return [v for row in step.rows for v in row.values()]
@@ -71,6 +78,25 @@ def _nul_character(step: Step, got: Outcome, want: Outcome) -> bool:
     return has_nul and _answered(got) and want == Refused("bad_value")
 
 
+def _upsert_null_key(step: Step, got: Outcome, want: Outcome) -> bool:
+    keyless = isinstance(step, Upsert) and None in [step.values[c] for c in step.key]
+    return keyless and isinstance(got, Refused) and want == Number(1)
+
+
+def _percentile_digits(step: Step, got: Outcome, want: Outcome) -> bool:
+    if not isinstance(step, Read) or not isinstance(got, Rows):
+        return False
+    exact = {a.alias for a in step.aggregates if a.func == "percentile"}
+    rounded = tuple(
+        tuple(
+            Decimal(format(v, ".15g")) if c in exact and isinstance(v, Decimal) else v
+            for c, v in zip(got.columns, row, strict=True)
+        )
+        for row in got.rows
+    )
+    return rounded == getattr(want, "rows", None)
+
+
 def _equals_null(step: Step, got: Outcome, want: Outcome) -> bool:
     compared = any(
         v is None and op in ("=", "!=", "in", "not in")
@@ -91,8 +117,13 @@ def _not_in_nullable(step: Step, got: Outcome, want: Outcome) -> bool:
 
 
 def _offset_alone(step: Step, got: Outcome, want: Outcome) -> bool:
-    alone = isinstance(step, Read) and step.offset is not None and step.limit is None
-    return alone and isinstance(got, Rows) and isinstance(want, Crashed)
+    if isinstance(step, Query):
+        pages = [given for method, given in step.in_order() if method == "page"]
+        alone = any("limit" not in page for page in pages)
+    else:
+        paged = isinstance(step, Read) and step.offset is not None
+        alone = paged and step.limit is None
+    return alone and _answered(got) and isinstance(want, Crashed)
 
 
 def _patterns(step: Step, *ops: str) -> list[str]:
@@ -132,6 +163,27 @@ def _second_lowercase(step: Step, got: Outcome, want: Outcome) -> bool:
         )
 
     return not any(by_lowercase(row) for row in extra)
+
+
+def _float_underflow(step: Step, got: Outcome, want: Outcome) -> bool:
+    math = (each for each in expressions_in(step) if isinstance(each, Math))
+    by = any(each.op in "*/" for each in math)
+    return by and _answered(got) and want == Refused("bad_value")
+
+
+def _any_total_over(step: Step, got: Outcome, want: Outcome) -> bool:
+    unlike = ("count_distinct", "percentile")
+    windows = (each for each in expressions_in(step) if isinstance(each, Window))
+    asked = any(each.func in unlike for each in windows)
+    return asked and isinstance(got, Rows) and isinstance(want, Crashed)
+
+
+def _shifts_a_key(step: Step, got: Outcome, want: Outcome) -> bool:
+    if not isinstance(step, Update):
+        return False
+    worked_out = any(isinstance(v, (Call, Math)) for v in step.values.values())
+    taken = want == Refused("duplicate_key")
+    return worked_out and isinstance(got, Number) and taken
 
 
 DIFFERENCES: tuple[Difference, ...] = (
@@ -180,6 +232,76 @@ DIFFERENCES: tuple[Difference, ...] = (
             "stored. Filtering NULLs out is what the person meant."
         ),
         covers=_not_in_nullable,
+    ),
+    Difference(
+        id="upsert-null-key",
+        kind="pick",
+        engine="bidbms",
+        reference="*",
+        engine_does="Refuses an upsert with NULL in the key it finds the row by.",
+        reference_does="Inserts a row every time, since NULL is never equal to NULL.",
+        why=(
+            "The person asked for one row and gets another copy on each call. "
+            "insert says plainly what that does."
+        ),
+        covers=_upsert_null_key,
+        parts_ways=True,
+    ),
+    Difference(
+        id="percentile-digits",
+        kind="limit",
+        engine="*",
+        reference="postgresql",
+        engine_does="Keeps every digit of a percentile of ints or decimals.",
+        reference_does=(
+            "Turns the values into floats first, so past about 15 digits the "
+            "answer is close and not exact."
+        ),
+        why="PERCENTILE_CONT is defined only for floats and intervals there.",
+        covers=_percentile_digits,
+    ),
+    Difference(
+        id="float-underflow",
+        kind="pick",
+        engine="*",
+        reference="postgresql",
+        engine_does="Answers 0 when a float is multiplied to less than any float.",
+        reference_does="Refuses it, as it does a float too large.",
+        why="0 is the nearest float there is, and what every language answers.",
+        covers=_float_underflow,
+    ),
+    Difference(
+        id="any-total-over-a-window",
+        kind="limit",
+        engine="*",
+        reference="postgresql",
+        engine_does="Takes any total over a window, such as a median by author.",
+        reference_does="Refuses COUNT(DISTINCT) and PERCENTILE_CONT there.",
+        why=(
+            "A median beside each row is a fair question, and in PostgreSQL it "
+            "takes a second query and a join."
+        ),
+        covers=_any_total_over,
+    ),
+    Difference(
+        id="update-shifts-a-key",
+        kind="pick",
+        engine="bidbms",
+        reference="*",
+        engine_does=(
+            "Checks a key once every row has changed, so adding 1 to every id "
+            "works."
+        ),
+        reference_does=(
+            "Checks each row as it changes, and refuses the first one whose new "
+            "id is still another row's old one."
+        ),
+        why=(
+            "No two rows share a key at the end, which is what the SQL standard "
+            "asks. Whether PostgreSQL refuses depends on the order of its rows."
+        ),
+        covers=_shifts_a_key,
+        parts_ways=True,
     ),
     Difference(
         id="offset-with-no-limit",

@@ -1,22 +1,33 @@
-"""The conditions that where() and having() test each row against."""
+"""The conditions that where() tests each row against."""
 
 from __future__ import annotations
 
 import functools
 import operator
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
+from .aggregates import Aggregate
+from .functions import (
+    Col,
+    Computed,
+    Expression,
+    as_computed,
+    columns_in,
+    expression_def,
+    expression_sql,
+    reader,
+    rewritten,
+)
 from .types import (
     TYPES,
     CellValue,
     ColumnDef,
     ColumnType,
     Row,
-    unknown_column,
     validate_value,
 )
 
@@ -34,20 +45,6 @@ class QueryValue:
 
 
 @dataclass(frozen=True)
-class Col:
-    """A column on the right side of a condition, read from the same row."""
-
-    name: str
-
-
-def col(name: str) -> Col:
-    """Compare with another column, as in where("pages_read", "<", col("pages"))."""
-    if not isinstance(name, str):
-        raise TypeError(f"col() takes a column's name, not {name!r}")
-    return Col(name)
-
-
-@dataclass(frozen=True)
 class AnyOf:
     """Matches a row when at least one of its conditions does."""
 
@@ -61,8 +58,9 @@ class AllOf:
     conditions: tuple[Condition, ...]
 
 
-# One (column, operator, value) tuple, or a group of conditions.
-Condition = tuple[str, str, Any] | AnyOf | AllOf
+# What to test, an operator and a value.
+Comparison = tuple[Expression, str, Any]
+Condition = Comparison | AnyOf | AllOf
 
 
 def any_of(*conditions: Condition) -> AnyOf:
@@ -84,8 +82,7 @@ def _members(name: str, conditions: tuple[Condition, ...]) -> tuple[Condition, .
         if isinstance(condition, (AnyOf, AllOf)):
             members.append(condition)
         elif isinstance(condition, tuple) and len(condition) == 3:
-            column, op, value = condition
-            members.append((column, op, _frozen(value)))
+            members.append(_comparison(name, *condition))
         else:
             raise TypeError(
                 f"{name}() takes (column, operator, value) tuples, such as "
@@ -99,20 +96,31 @@ def _frozen(value: Any) -> Any:
     return tuple(value) if isinstance(value, (list, set, frozenset)) else value
 
 
-def one_condition(method: str, arguments: tuple[Any, ...]) -> Condition:
-    """What where() or having() was given, as one condition."""
+def _comparison(method: str, tested: Any, op: Any, value: Any) -> Comparison:
+    check_readable(f"{method}()", tested)
+    if isinstance(value, Aggregate):
+        check_readable(f"{method}()", value)
+    return (tested, op, _frozen(value))
+
+
+def one_condition(arguments: tuple[Any, ...]) -> Condition:
+    """What where() was given, as one condition."""
+    given: Condition
     match arguments:
         case [AnyOf() | AllOf() as group]:
-            return group
+            given = group
         case [column, op, value] if not isinstance(column, (AnyOf, AllOf)):
-            return (column, op, _frozen(value))
-    raise TypeError(
-        f"{method}() takes a column, an operator and a value, "
-        f"or one any_of(...) or all_of(...)"
-    )
+            given = _comparison("where", column, op, value)
+        case _:
+            raise TypeError(
+                "where() takes a column, an operator and a value, as in "
+                'where("pages", ">", 600), or one any_of(...) or all_of(...)'
+            )
+    [checked] = check_shapes((given,))
+    return checked
 
 
-def each_condition(conditions: tuple[Condition, ...]) -> Iterator[tuple[str, str, Any]]:
+def each_condition(conditions: tuple[Condition, ...]) -> Iterator[Comparison]:
     """Every (column, operator, value), those inside groups too."""
     for item in conditions:
         if isinstance(item, (AnyOf, AllOf)):
@@ -121,17 +129,45 @@ def each_condition(conditions: tuple[Condition, ...]) -> Iterator[tuple[str, str
             yield item
 
 
+def operands(conditions: tuple[Condition, ...]) -> Iterator[Expression]:
+    """Everything the conditions read from a row, on either side."""
+    for tested, _, value in each_condition(conditions):
+        yield tested
+        if (other := of_the_row(value)) is not None:
+            yield other
+
+
 def condition_columns(conditions: tuple[Condition, ...]) -> Iterator[str]:
     """Every column the conditions name, on either side."""
-    for column, _, value in each_condition(conditions):
-        yield column
-        if isinstance(value, Col):
-            yield value.name
+    return columns_in(*operands(conditions))
+
+
+def check_readable(method: str, given: object) -> None:
+    """Refuse what is neither a column's name nor a function of one row."""
+    if isinstance(given, Col):
+        raise TypeError(f"{method} takes the column's name alone: {given.name!r}")
+    if isinstance(given, Aggregate):
+        raise TypeError(
+            f"{method} can't take {given!r}: name it in aggregate(), and use the "
+            f"name after it. For a total beside each row, say of which rows, as in "
+            f"{given.called(per=False, order_by=False)}"
+        )
+    if not isinstance(given, (str, Computed)):
+        raise TypeError(
+            f"{method} takes a column's name or a function of one, not {given!r}"
+        )
+
+
+def of_the_row(value: Any) -> Expression | None:
+    """What a condition's value reads from the row, when it isn't a value."""
+    if isinstance(value, Col):
+        return value.name
+    return value if isinstance(value, Computed) else None
 
 
 def map_conditions(
     conditions: tuple[Condition, ...],
-    change: Callable[[str, str, Any], tuple[str, str, Any]],
+    change: Callable[[Expression, str, Any], Comparison],
 ) -> tuple[Condition, ...]:
     """The same groups, with each (column, operator, value) in them changed."""
     return tuple(
@@ -140,6 +176,19 @@ def map_conditions(
         else change(*item)
         for item in conditions
     )
+
+
+def rewrite_conditions(
+    conditions: tuple[Condition, ...], instead: Mapping[Any, Expression]
+) -> tuple[Condition, ...]:
+    """The conditions, with what stands instead of each thing they read in place."""
+
+    def change(tested: Expression, op: str, value: Any) -> Comparison:
+        if (other := of_the_row(value)) is not None:
+            value = as_computed(rewritten(other, instead))
+        return rewritten(tested, instead), op, value
+
+    return map_conditions(conditions, change)
 
 
 @functools.lru_cache(maxsize=256)
@@ -288,10 +337,6 @@ def _check_shape(column: Any, op: Any, value: Any) -> str:
     if low not in OPERATORS:
         supported = ", ".join(repr(k) for k in OPERATORS)
         raise ValueError(f"Unsupported operator: {op!r} (supported: {supported})")
-    if isinstance(column, Col):
-        raise TypeError(f"The left side is the column's name alone: {column.name!r}")
-    if not isinstance(column, str):
-        raise TypeError("Column name must be str")
     if low in NULL_OPERATORS:
         if value is not None:
             raise ValueError(f"{low!r} only accepts None (got {value!r})")
@@ -303,7 +348,7 @@ def _check_shape(column: Any, op: Any, value: Any) -> str:
     elif value is None and low not in DISTINCT_OPERATORS:
         raise ValueError(f"{low!r} cannot compare with None; use 'is' or 'is not'")
     elif low in TEXT_OPERATORS and not isinstance(value, str):
-        kinds = {Col: "a column", QueryValue: "a query"}
+        kinds = {Col: "a column", Computed: "a function", QueryValue: "a query"}
         given = next((v for k, v in kinds.items() if isinstance(value, k)), repr(value))
         raise TypeError(f"{low!r} on {column} takes text (str), not {given}")
     return low
@@ -314,9 +359,10 @@ def comparable(one: str, other: str) -> bool:
     return one == other or {one, other} == {"int", "decimal"}
 
 
-def _check_value(column: str, value: Any, columns: dict[str, ColumnDef]) -> Any:
+def _check_value(
+    column: str, col_type: ColumnType, value: Any, columns: dict[str, ColumnDef]
+) -> Any:
     """The value as the column's own type holds it, or as a type beside it."""
-    col_type = columns[column].col_type
     if isinstance(value, str) and value in columns and col_type.name != "text":
         raise TypeError(
             f"{column} is {col_type.name} and {value!r} is text; to compare with "
@@ -330,19 +376,11 @@ def _check_value(column: str, value: Any, columns: dict[str, ColumnDef]) -> Any:
     return validate_value(column, col_type, value)
 
 
-def _check_col(column: str, other: str, columns: dict[str, ColumnDef]) -> None:
-    if other not in columns:
-        raise unknown_column(other, columns)
-    ours, theirs = (columns[name].col_type.name for name in (column, other))
-    if not comparable(ours, theirs):
-        raise TypeError(f"{column} is {ours} and {other} is {theirs}")
-
-
 def check_shapes(conditions: tuple[Condition, ...]) -> tuple[Condition, ...]:
     """The conditions checked as far as they can be without their table."""
 
-    def check(column: str, op: str, value: Any) -> tuple[str, str, Any]:
-        return (column, _check_shape(column, op, value), value)
+    def check(tested: Expression, op: str, value: Any) -> Comparison:
+        return (tested, _check_shape(tested, op, value), value)
 
     return map_conditions(conditions, check)
 
@@ -355,22 +393,24 @@ def check_conditions(
     """The conditions with each operator and value checked and normalized, and
     each query among the values planned."""
 
-    def check(column: str, raw_op: str, value: Any) -> tuple[str, str, Any]:
-        op = _check_shape(column, raw_op, value)
-        if column not in columns:
-            raise unknown_column(column, columns)
-        col_type = columns[column].col_type
+    def check(tested: Expression, raw_op: str, value: Any) -> Comparison:
+        op = _check_shape(tested, raw_op, value)
+        column, col_type = str(tested), expression_def(tested, columns).col_type
         if op in TEXT_OPERATORS and col_type.name != "text":
             raise TypeError(f"{op!r} requires a text column: {column}")
         if isinstance(value, QueryValue):
             value = plan_query(column, op, col_type, value)
-        elif isinstance(value, Col):
-            _check_col(column, value.name, columns)
+        elif (other := of_the_row(value)) is not None:
+            theirs = expression_def(other, columns).col_type.name
+            if not comparable(col_type.name, theirs):
+                raise TypeError(f"{column} is {col_type.name} and {other} is {theirs}")
         elif op in SET_OPERATORS:
-            value = tuple(_check_value(column, each, columns) for each in value)
+            value = tuple(
+                _check_value(column, col_type, each, columns) for each in value
+            )
         elif value is not None:
-            value = _check_value(column, value, columns)
-        return (column, op, value)
+            value = _check_value(column, col_type, value, columns)
+        return (tested, op, value)
 
     return map_conditions(conditions, check)
 
@@ -391,24 +431,29 @@ def _test(item: Condition, columns: dict[str, ColumnDef]) -> Callable[[Row], boo
     if isinstance(item, AnyOf):
         tests = [_test(member, columns) for member in item.conditions]
         return lambda row: any(test(row) for test in tests)
-    column, op, value = item
-    if isinstance(value, Col):
-        return _test_columns(column, op, value.name)
+    tested, op, value = item
+    read = reader(tested, columns)
+    if (other := of_the_row(value)) is not None:
+        return _test_two(read, op, reader(other, columns))
     if value is None and op not in NULL_OPERATORS | DISTINCT_OPERATORS:
         return lambda _row: False  # a query answered NULL, which equals nothing
-    compare = (NULLABLE_OPERATORS if columns[column].nullable else OPERATORS)[op]
+    nullable = expression_def(tested, columns).nullable
+    compare = (NULLABLE_OPERATORS if nullable else OPERATORS)[op]
     wanted = frozenset(value) if isinstance(value, tuple) else value
     # With no NOT to turn it around, an unknown answer is as good as a no.
-    return lambda row: compare(row[column], wanted) is True
+    return lambda row: compare(read(row), wanted) is True
 
 
-def _test_columns(column: str, op: str, other: str) -> Callable[[Row], bool]:
+def _test_two(
+    left: Callable[[Row], Any], op: str, right: Callable[[Row], Any]
+) -> Callable[[Row], bool]:
+    """The test of two things read from the same row."""
     compare = OPERATORS[op]
     if op in DISTINCT_OPERATORS:
-        return lambda row: compare(row[column], row[other]) is True
+        return lambda row: compare(left(row), right(row)) is True
 
     def test(row: Row) -> bool:
-        one, two = row[column], row[other]
+        one, two = left(row), right(row)
         return one is not None and two is not None and compare(one, two) is True
 
     return test
@@ -429,10 +474,10 @@ def _format(item: Condition, show: Callable[[Any], str], names: dict[str, str]) 
         word = " OR " if isinstance(item, AnyOf) else " AND "
         members = (_format(member, show, names) for member in item.conditions)
         return f"({word.join(members)})"
-    column, op, value = item
-    name = names.get(column, column)
-    if isinstance(value, Col):
-        return f"{name} {op.upper()} {names.get(value.name, value.name)}"
+    tested, op, value = item
+    name = expression_sql(tested, names)
+    if (other := of_the_row(value)) is not None:
+        return f"{name} {op.upper()} {expression_sql(other, names)}"
     if op in NULL_OPERATORS:
         return f"{name} {op.upper()} NULL"
     if op in SET_OPERATORS and isinstance(value, tuple):

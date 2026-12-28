@@ -13,6 +13,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import IO, Any
 
+from .hints import COLUMN_TYPES
+
 
 class IntegrityError(ValueError):
     """Raised when a write violates a primary key, unique, NOT NULL, or
@@ -121,7 +123,8 @@ def _float_from_csv(raw: str) -> float:
 
 def _validate_decimal(val: object) -> Decimal:
     if type(val) is not Decimal:
-        raise TypeError("must be decimal (Decimal, not float or int)")
+        given = str(val) if type(val) in (int, float) else "4.5"
+        raise TypeError(f"must be a Decimal, as in Decimal({given!r})")
     if not val.is_finite():
         raise ValueError(f"decimal cannot be NaN or Infinity: {val!r}")
     parts = val.as_tuple()
@@ -277,9 +280,9 @@ def resolve_type(name: object, *, col: str | None = None) -> ColumnType:
     if type(name) is str and name in TYPES:
         return TYPES[name]
     supported = ", ".join(TYPES)
-    where = f" for {col}" if col is not None else ""
+    where, more = (f" for {col}", f". {COLUMN_TYPES}") if col is not None else ("", "")
     raise ValueError(
-        f"Unsupported type{where}: {name!r} (supported: {supported})"
+        f"Unsupported type{where}: {name!r} (supported: {supported}){more}"
     )
 
 

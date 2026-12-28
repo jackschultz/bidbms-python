@@ -17,7 +17,8 @@
     "authors": [[1, "Jane Austen"], [2, "Frank Herbert"], [3, "Toni Morrison"]],
     "books": [[1, "Emma", 1], [2, "Dune", 2], [3, "Persuasion", 1], [4, "Stoner", 9]]},
    "steps": [
-    {"read": {"table": "books", "joins": [{"table": "authors", "on": ["books.author_id", "authors.id"]}]}}]},
+    {"read": {"table": "books", "joins": [{"table": "authors", "on": ["books.author_id", "authors.id"]}],
+              "select": ["books.id", "books.title", "authors.name", {"author": "authors.id"}]}}]},
   {"name": "join_with_a_filter",
    "rows": {
     "authors": [[1, "Jane Austen"], [2, "Frank Herbert"], [3, "Toni Morrison"]],
@@ -73,10 +74,10 @@
     {"name": "boxes", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "code", "type": "text", "nullable": true}]}],
    "rows": {"shelves": [[1, "a"], [2, null], [3, "c"]], "boxes": [[1, "a"], [2, null], [3, "a"]]},
    "steps": [
-    {"read": {"table": "shelves", "joins": [{"table": "boxes", "on": ["shelves.code", "boxes.code"]}], "select": ["shelves.id", "boxes.id"], "order_by": [["shelves.id"], ["boxes.id"]]}},
-    {"read": {"table": "shelves", "joins": [{"table": "boxes", "on": ["boxes.code", "shelves.code"], "kind": "left"}], "select": ["shelves.id", "boxes.id"], "order_by": [["shelves.id"], ["boxes.id"]]}},
+    {"read": {"table": "shelves", "joins": [{"table": "boxes", "on": ["shelves.code", "boxes.code"]}], "select": ["shelves.id", {"box": "boxes.id"}], "order_by": [["shelves.id"], ["boxes.id"]]}},
+    {"read": {"table": "shelves", "joins": [{"table": "boxes", "on": ["boxes.code", "shelves.code"], "kind": "left"}], "select": ["shelves.id", {"box": "boxes.id"}], "order_by": [["shelves.id"], ["boxes.id"]]}},
     {"read": {"table": "shelves", "joins": [{"table": "boxes", "on": ["shelves.code", "boxes.code"], "kind": "left"}], "select": ["shelves.id"], "where": [["boxes.id", "is", null]]}},
-    {"read": {"table": "shelves", "joins": [{"table": "boxes", "on": ["shelves.code", "boxes.code"], "kind": "full"}], "select": ["shelves.id", "boxes.id"], "order_by": [["shelves.id"], ["boxes.id"]]}}]},
+    {"read": {"table": "shelves", "joins": [{"table": "boxes", "on": ["shelves.code", "boxes.code"], "kind": "full"}], "select": ["shelves.id", {"box": "boxes.id"}], "order_by": [["shelves.id"], ["boxes.id"]]}}]},
   {"name": "full_join_reconciles_both_sides",
    "about": "Books catalog vs. shelf scan: matched rows, catalog-only (missing from shelf), and shelf-only (never cataloged).",
    "tables": [

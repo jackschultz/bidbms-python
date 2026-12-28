@@ -1,4 +1,4 @@
-"""Aggregate functions, each a class made once per group: COUNT, SUM, AVG, MIN, MAX.
+"""Aggregate functions, each a class made once per group, such as SUM.
 
 All but COUNT(*) skip NULL, which is an unknown value and not a zero."""
 
@@ -7,30 +7,17 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from decimal import (
-    ROUND_DOWN,
-    ROUND_HALF_UP,
-    Context,
-    Decimal,
-    DivisionByZero,
-    InvalidOperation,
-    Overflow,
-    localcontext,
-)
+from decimal import Decimal
 from typing import Any, ClassVar, override
 
+from .arithmetic import EXACT, divide_numeric
+from .functions import Expression, Signs, expression_def, expression_sql
 from .types import TYPES, CellValue, ColumnDef, ColumnType
+from .windows import Window, rows_shown
 
 Number = int | float | Decimal
 # (function name, column name, the column's type) -> the answer's type
 TypeRule = Callable[[str, str, ColumnType], ColumnType]
-
-# Python's default of 28 digits rounds large sums.
-EXACT = Context(
-    prec=100,
-    rounding=ROUND_HALF_UP,
-    traps=[DivisionByZero, InvalidOperation, Overflow],
-)
 
 
 def _count_type(_func: str, _column: str, _input_type: ColumnType) -> ColumnType:
@@ -233,29 +220,91 @@ class Max(Accumulator):
         return largest
 
 
+class Percentile(Accumulator):
+    """PERCENTILE_CONT: sort the values, and go this fraction of the way along.
+    Between two values, it answers with the point that far between them."""
+
+    name = "percentile"
+    sql_format = "PERCENTILE_CONT({1}) WITHIN GROUP (ORDER BY {0})"
+    output_type = staticmethod(_sum_type)
+
+    def __init__(self, fraction: Decimal) -> None:
+        self.fraction = fraction
+        self.values: list[Any] = []
+
+    def step(self, value: Any) -> None:
+        if value is not None:
+            self.values.append(value)
+
+    def finalize(self) -> Number | None:
+        if not self.values:
+            return None
+        self.values.sort()
+        place = EXACT.multiply(self.fraction, Decimal(len(self.values) - 1))
+        below = int(place)
+        low = self.values[below]
+        high = self.values[min(below + 1, len(self.values) - 1)]
+        if isinstance(low, float):
+            answer: float = low + float(place - below) * (high - low)
+            _check_range(self.name, answer)
+            return answer
+        between = EXACT.multiply(place - below, EXACT.subtract(high, low))
+        return EXACT.add(low, between)
+
+
 @dataclass(frozen=True)
-class Aggregate:
-    """A function and the column it reads, as fn.sum("pages") gives.
-    COUNT(*) reads column "*"."""
+class Aggregate(Signs):
+    """A total and what it reads of each row, as fn.sum("pages") gives.
+    COUNT(*) reads "*"."""
+
+    _kind = "A total"
+    not_yet = (
+        'needs its rows, as in per="..." or of_all=True inside the call, '
+        "or a name in aggregate()"
+    )
+    shares_ties: ClassVar[bool] = False
 
     function: type[Accumulator]
-    column: str
+    reads: Expression
+    arguments: tuple[Any, ...] = ()
 
     def __repr__(self) -> str:
-        return f"fn.{self.function.name}({self.column!r})"
+        return self._written(self.function.name)
 
-    def sql(self) -> str:
+    def called(self, per: bool, order_by: bool) -> str:
+        name = f"running_{self.function.name}" if order_by else self.function.name
+        return self._written(name, *(rows_shown(per, order_by) or ("of_all=True",)))
+
+    def _written(self, name: str, *rows: str) -> str:
+        given = [repr(self.reads), *map(str, self.arguments), *rows]
+        return f"fn.{name}({', '.join(given)})"
+
+    def in_window(self, cells: list[Any], firsts: list[int]) -> list[CellValue | None]:
+        total, answers = self.start(), list[CellValue | None]()
+        for place, cell in enumerate(cells, 1):
+            total.step(cell)
+            # tied rows all answer with the total after the last of them
+            if place == len(cells) or firsts[place] == place:
+                answers += [total.finalize()] * (place - len(answers))
+        return answers
+
+    def start(self) -> Accumulator:
+        """The function's state for a new group."""
+        return self.function(*self.arguments)
+
+    def sql(self, names: dict[str, str]) -> str:
         """The aggregate in SQL, e.g. COUNT(DISTINCT books.id)."""
-        return self.function.sql_format.format(self.column)
+        inner = expression_sql(self.reads, names)
+        return self.function.sql_format.format(inner, *self.arguments)
 
     def output_column(self, columns: dict[str, ColumnDef]) -> ColumnDef:
         """The column it answers with, given the columns it reads from."""
-        if self.column == "*":  # COUNT(*) reads no column
+        if self.reads == "*":  # COUNT(*) reads no column
             out_type = TYPES["int"]
         else:
-            in_type = columns[self.column].col_type
+            in_type = expression_def(self.reads, columns).col_type
             out_type = self.function.output_type(
-                self.function.name, self.column, in_type
+                self.function.name, str(self.reads), in_type
             )
         return ColumnDef(out_type, nullable=self.function.nullable)
 
@@ -264,45 +313,5 @@ class Aggregate:
 NamedAggregates = tuple[tuple[str, Aggregate], ...]
 
 
-# How PostgreSQL picks a division's scale: select_div_scale in numeric.c.
-MIN_SIGNIFICANT_DIGITS = 16
-DIGITS_PER_BASE_10000_DIGIT = 4
-MAX_DISPLAY_SCALE = 1000
-
-
-def _base_10000_weight_and_first_digit(value: Decimal) -> tuple[int, int]:
-    """Which base-10000 place a value's first digit is in, and that digit."""
-    if value == 0:
-        return 0, 0
-    magnitude = abs(value)
-    weight = magnitude.adjusted() // DIGITS_PER_BASE_10000_DIGIT
-    first = int(magnitude.scaleb(-DIGITS_PER_BASE_10000_DIGIT * weight))
-    return weight, first
-
-
-def _scale(value: Decimal) -> int:
-    """How many digits it has after the decimal point."""
-    exponent = value.as_tuple().exponent
-    assert isinstance(exponent, int)
-    return max(0, -exponent)
-
-
-def divide_numeric(dividend: Decimal, divisor: Decimal) -> Decimal:
-    """dividend / divisor, rounded half away from zero to the scale
-    PostgreSQL gives a numeric division: 5.00 / 3 is 1.6666666666666667."""
-    with localcontext(EXACT) as ctx:
-        weight1, first1 = _base_10000_weight_and_first_digit(dividend)
-        weight2, first2 = _base_10000_weight_and_first_digit(divisor)
-        quotient_weight = weight1 - weight2 - (1 if first1 <= first2 else 0)
-        scale = max(
-            MIN_SIGNIFICANT_DIGITS - quotient_weight * DIGITS_PER_BASE_10000_DIGIT,
-            _scale(dividend),
-            _scale(divisor),
-            0,
-        )
-        scale = min(scale, MAX_DISPLAY_SCALE)
-        # One digit more than the answer keeps, cut off, so it is rounded only once.
-        ctx.prec = max(dividend.adjusted() - divisor.adjusted(), 0) + scale + 3
-        ctx.rounding = ROUND_DOWN
-        quotient = dividend / divisor
-        return quotient.quantize(Decimal(1).scaleb(-scale), rounding=ROUND_HALF_UP)
+# What fn.sum() gives: a total for aggregate(), or one beside each row
+Total = Aggregate | Window

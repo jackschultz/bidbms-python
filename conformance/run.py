@@ -17,6 +17,7 @@ from .shapes import (
     Crashed,
     NotBuilt,
     Outcome,
+    Query,
     Read,
     Refused,
     Step,
@@ -154,14 +155,14 @@ def check_printed(case: Case, engine: Engine, sql: Engine) -> Verdict | None:
             if type(mine) is not type(theirs):
                 break  # the two now hold different rows
             continue
-        if not isinstance(step, Read | Count) or isinstance(mine, Refused):
+        if not isinstance(step, Read | Count | Query) or isinstance(mine, Refused):
             continue
         try:
             text, params = engine.printed(step)
         except Exception as exc:
             detail = f"step {n} could not be printed: {type(exc).__name__}: {exc}"
             return Verdict(case.name, case.area, name, "fail", detail)
-        if isinstance(step, Read):
+        if isinstance(step, Read | Query):
             columns = step.columns(tables)
             types = step.column_types(tables)
         else:
@@ -250,15 +251,13 @@ def printed_round(
 def random_round(
     seeds: Iterable[int], engines: Sequence[Engine], reference: Engine
 ) -> list[Verdict]:
-    """Random cases on every engine against a live reference, each failure cut down."""
-    features = reference.features()
-    for engine in engines:
-        features &= engine.features()
+    """Random cases on each engine against a live reference, each failure cut down.
+    An engine's cases use every feature that it and the reference have."""
     verdicts: list[Verdict] = []
     for seed in seeds:
-        case = random_case(seed, features)
-        want = play(case, reference)
         for engine in engines:
+            case = random_case(seed, reference.features() & engine.features())
+            want = play(case, reference)
             verdict = judge(case, engine.name, play(case, engine), reference.name, want)
             if verdict.result == "fail":
                 verdict = _cut_down(case, seed, engine, reference)

@@ -7,6 +7,7 @@ import resource
 import tempfile
 import traceback
 import unittest
+from collections.abc import Callable
 from dataclasses import FrozenInstanceError
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal, localcontext
@@ -24,8 +25,11 @@ from bidbms import (
     executor,
     fn,
 )
-from bidbms.aggregates import divide_numeric
+from bidbms.arithmetic import divide_numeric
 from bidbms.types import ColumnDef
+from tests.reversed_rows import reverse_rows
+
+setUpModule = reverse_rows
 
 
 class TestBIDBMS(unittest.TestCase):
@@ -50,16 +54,6 @@ class TestBIDBMS(unittest.TestCase):
             db.table("items")
             .where("name", "=", "bolt")
             .select("*")
-        )
-        self.assertEqual(
-            repr(pending),
-            "Query(_table='items', _joins=(), _filters=(('name', '=', 'bolt'),), "
-            "_select=('*',), _order_by=(), _limit=None, _offset=None, "
-            "_group_by=(), _aggregates=(), _having=())",
-        )
-        self.assertEqual(
-            pending.sql(),
-            ("SELECT * FROM items WHERE name = ?", ["bolt"]),
         )
         self.assertFalse(fresh.exists())
         with self.assertRaises(FileNotFoundError):
@@ -242,19 +236,13 @@ class TestBIDBMS(unittest.TestCase):
         rows = (
             self.db.table("_structure")
             .where("table", "=", "items")
+            .order_by("column")
             .select("*")
             .all()
         )
         self.assertEqual(
             rows,
             [
-                {
-                    "table": "items",
-                    "column": "sku",
-                    "type": "text",
-                    "nullable": False,
-                    "default": None,
-                },
                 {
                     "table": "items",
                     "column": "name",
@@ -269,11 +257,20 @@ class TestBIDBMS(unittest.TestCase):
                     "nullable": False,
                     "default": None,
                 },
+                {
+                    "table": "items",
+                    "column": "sku",
+                    "type": "text",
+                    "nullable": False,
+                    "default": None,
+                },
             ],
         )
         key_rows = (
             self.db.table("_keys")
             .where("table", "=", "users")
+            .order_by("constraint")
+            .order_by("position")
             .select("constraint", "kind", "position", "column")
             .all()
         )
@@ -357,7 +354,7 @@ class TestBIDBMS(unittest.TestCase):
             (self.data_dir / "items.csv").read_text(),
             "sku,name,qty\nB1,bolt,10\nN1,nut,25\n",
         )
-        self.assertEqual(items.select("*").all(), [bolt, nut])
+        self.assertEqual(items.order_by("sku").select("*").all(), [bolt, nut])
         self.assertEqual(items.where("qty", "=", 25).select("*").all(), [nut])
         self.assertEqual(
             items.where("name", "=", "bolt")
@@ -390,6 +387,7 @@ class TestBIDBMS(unittest.TestCase):
         self.assertEqual(
             self.db.table("_keys")
             .where("table", "=", "flights")
+            .order_by("position")
             .select("kind", "position", "column")
             .all(),
             [
@@ -604,7 +602,7 @@ class TestBIDBMS(unittest.TestCase):
         # Multi-row update on part of a composite unique that stays distinct succeeds.
         self.assertEqual(accounts.update_all(org="beta"), 2)
         self.assertEqual(
-            accounts.select("id", "org", "code").all(),
+            accounts.order_by("code").select("id", "org", "code").all(),
             [
                 {"id": 10, "org": "beta", "code": 10},
                 {"id": 2, "org": "beta", "code": 20},
@@ -661,8 +659,6 @@ class TestBIDBMS(unittest.TestCase):
 
         missing = self.db.table("missing").select("*")
         bad_col = items.where("bogus", "=", "x")
-        bad_between = items.where("qty", "between", (1, 5))
-        bad_regex = items.where("name", "~", "b.*")
         bad_str = items.where("qty", "=", "10")
         bad_bool = items.where("qty", "=", True)
 
@@ -677,9 +673,9 @@ class TestBIDBMS(unittest.TestCase):
         with self.assertRaises(ValueError):
             bad_col.update(qty=1)
         with self.assertRaisesRegex(ValueError, "Unsupported operator"):
-            bad_between.select("*").all()
+            items.where("qty", "between", (1, 5))
         with self.assertRaisesRegex(ValueError, "Unsupported operator"):
-            bad_regex.select("*").all()
+            items.where("name", "~", "b.*")
         with self.assertRaises(TypeError):
             bad_str.select("*").all()
         with self.assertRaises(TypeError):
@@ -694,12 +690,9 @@ class TestBIDBMS(unittest.TestCase):
             [{"sku": "B1", "name": "bolt", "qty": 10}],
         )
         with self.assertRaises(FrozenInstanceError):
-            bolts._filters = ()  # type: ignore[misc]
+            bolts._steps = ()  # type: ignore[misc]
         self.assertEqual(
-            repr(bolts),
-            "Query(_table='items', _joins=(), _filters=(('name', '=', 'bolt'),), "
-            "_select=None, _order_by=(), _limit=None, _offset=None, "
-            "_group_by=(), _aggregates=(), _having=())",
+            bolts.select("*").sql(), ("SELECT * FROM items WHERE name = ?", ["bolt"])
         )
 
     def test_update_rewrites_matching_rows_and_preserves_order_and_mode(
@@ -749,7 +742,7 @@ class TestBIDBMS(unittest.TestCase):
 
         self.assertEqual(items.update_all(qty=0), 2)
         self.assertEqual(
-            items.select("*").all(),
+            items.order_by("sku").select("*").all(),
             [
                 {"sku": "B1", "name": "bolt", "qty": 0},
                 {"sku": "N1", "name": "nut", "qty": 0},
@@ -892,7 +885,7 @@ class TestBIDBMS(unittest.TestCase):
         self.assertEqual(removed, 1)
 
         self.assertEqual(
-            notes.select("*").all(),
+            notes.order_by("id").select("*").all(),
             [
                 {
                     "id": 1,
@@ -923,29 +916,15 @@ class TestBIDBMS(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"select\('\*'\)"):
             items.where("qty", "=", 25).all()
 
-        bad_empty = items.select()
-        bad_type = items.select(123)  # type: ignore[arg-type]
-        bad_star_mix = items.select("*", "name")
-        bad_star_dup = items.select("*", "*")
-        bad_unknown = items.select("bogus")
-        bad_dup = items.select("name", "name")
-
-        with self.assertRaises(ValueError):
-            bad_empty.all()
-        with self.assertRaises(TypeError):
-            bad_type.all()
-        with self.assertRaises(ValueError):
-            bad_star_mix.all()
-        with self.assertRaises(ValueError):
-            bad_star_dup.all()
-        with self.assertRaises(ValueError):
-            bad_unknown.all()
-        with self.assertRaises(ValueError):
-            bad_dup.all()
-        self.assertEqual(
-            bad_unknown.select("name").where("qty", "=", 25).all(),
-            [{"name": "nut"}],
-        )
+        with self.assertRaisesRegex(TypeError, "column's name or a function"):
+            items.select(123)  # type: ignore[arg-type]
+        for shape in ((), ("*", "name"), ("*", "*")):
+            with self.assertRaises(ValueError):
+                items.select(*shape)
+        for columns in (("bogus",), ("name", "name")):
+            query = items.select(*columns)
+            with self.assertRaises(ValueError):
+                query.all()
 
         names_only = items.where("qty", "=", 25).select("name")
         self.assertEqual(names_only.all(), [{"name": "nut"}])
@@ -959,28 +938,15 @@ class TestBIDBMS(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             items.all()
-        all_cols = names_only.select("*")
-        self.assertEqual(names_only.all(), [{"name": "nut"}])
+        self.assertEqual(names_only.select("*").all(), [{"name": "nut"}])
         self.assertEqual(
-            all_cols.all(), [{"sku": "N1", "name": "nut", "qty": 25}]
-        )
-        self.assertEqual(
-            repr(names_only),
-            "Query(_table='items', _joins=(), _filters=(('qty', '=', 25),), "
-            "_select=('name',), _order_by=(), _limit=None, _offset=None, "
-            "_group_by=(), _aggregates=(), _having=())",
-        )
-        self.assertEqual(
-            repr(all_cols),
-            "Query(_table='items', _joins=(), _filters=(('qty', '=', 25),), "
-            "_select=('*',), _order_by=(), _limit=None, _offset=None, "
-            "_group_by=(), _aggregates=(), _having=())",
+            names_only.sql(), ("SELECT name FROM items WHERE qty = ?", [25])
         )
 
-    def test_sql_formats_query_attributes_without_touching_disk(self) -> None:
-        fresh = Path(self._tmp.name) / "uncreated"
-        db = BIDBMS(fresh)
-        base = db.table("books")
+    def test_sql_prints_each_filter_with_its_value(self) -> None:
+        columns = {"title": "text", "author": "text", "year": "int", "lent_at": "date"}
+        self.db.create_table("books", columns, primary_key="title")
+        base = self.db.table("books")
         self.assertEqual(base.select("*").sql(), ("SELECT * FROM books", []))
 
         q = (
@@ -1003,7 +969,6 @@ class TestBIDBMS(unittest.TestCase):
                 ["Haruki Murakami", 1994],
             ),
         )
-        self.assertFalse(fresh.exists())
 
     def test_sql_requires_select_like_all(self) -> None:
         items = self.db.table("items").where("name", "=", "bolt")
@@ -1054,7 +1019,7 @@ class TestBIDBMS(unittest.TestCase):
         items = self.db.create_sequence("item_numbers")
         invoices = self.db.create_sequence("invoices", start=1000)
         self.assertEqual(
-            self.db.table("_sequences").select("*").all(),
+            self.db.table("_sequences").order_by("last_value").select("*").all(),
             [
                 {
                     "name": "item_numbers",
@@ -1126,7 +1091,7 @@ class TestBIDBMS(unittest.TestCase):
         books = self.db.table("books")
 
         def ids() -> list[int]:
-            return [row["id"] for row in books.select("id").all()]
+            return [row["id"] for row in books.order_by("id").select("id").all()]
 
         books.insert_many([{"title": f"book {i}"} for i in range(1, 13)])
         self.assertEqual(ids(), list(range(1, 13)))
@@ -1157,7 +1122,7 @@ class TestBIDBMS(unittest.TestCase):
         # Reaching a supplied number skips past it (999, then 1001).
         items.set(998)
         books.insert_many([{"title": "a"}, {"title": "b"}])
-        self.assertEqual(ids()[-2:], [999, 1001])
+        self.assertEqual(ids()[-3:], [999, 1000, 1001])
         self.assertEqual(self._seq_state("item_numbers"), (1001, True))
 
     def test_static_column_defaults_and_csv_round_trip(self) -> None:
@@ -1249,7 +1214,7 @@ class TestBIDBMS(unittest.TestCase):
             3,
         )
         self.assertEqual(
-            books.select("*").all(),
+            books.order_by("id").select("*").all(),
             [
                 {"id": 1, "title": "a"},
                 {"id": 2, "title": "b"},
@@ -1393,7 +1358,7 @@ class TestBIDBMS(unittest.TestCase):
             orders.insert(item="after_crash"), {"id": 3, "item": "after_crash"}
         )
         self.assertEqual(
-            orders.select("*").all(),
+            orders.order_by("id").select("*").all(),
             [{"id": 1, "item": "first"}, {"id": 3, "item": "after_crash"}],
         )
 
@@ -1412,97 +1377,33 @@ class TestBIDBMS(unittest.TestCase):
         self._seed_items()
         items = self.db.table("items")
 
-        self.assertEqual(
-            [r["sku"] for r in items.where("qty", "!=", 5).select("sku").all()],
-            ["A1", "B1", "C1"],
-        )
-        self.assertEqual(
-            [r["sku"] for r in items.where("qty", "<", 15).select("sku").all()],
-            ["A2", "B2"],
-        )
-        self.assertEqual(
-            [r["sku"] for r in items.where("qty", "<=", 15).select("sku").all()],
-            ["A2", "B2", "C1"],
-        )
-        self.assertEqual(
-            [r["sku"] for r in items.where("qty", ">", 15).select("sku").all()],
-            ["A1", "B1"],
-        )
-        self.assertEqual(
-            [r["sku"] for r in items.where("qty", ">=", 15).select("sku").all()],
-            ["A1", "B1", "C1"],
-        )
+        def skus(query) -> list[str]:
+            return [r["sku"] for r in query.order_by("sku").select("sku").all()]
+
+        self.assertEqual(skus(items.where("qty", "!=", 5)), ["A1", "B1", "C1"])
+        self.assertEqual(skus(items.where("qty", "<", 15)), ["A2", "B2"])
+        self.assertEqual(skus(items.where("qty", "<=", 15)), ["A2", "B2", "C1"])
+        self.assertEqual(skus(items.where("qty", ">", 15)), ["A1", "B1"])
+        self.assertEqual(skus(items.where("qty", ">=", 15)), ["A1", "B1", "C1"])
 
         # IN / NOT IN snapshot mutable lists and handle empty sets cleanly.
         wanted = ["A1", "C1"]
-        q_in = items.where("sku", "in", wanted).select("sku")
+        q_in = items.where("sku", "in", wanted)
         wanted.append("B1")
-        self.assertEqual([r["sku"] for r in q_in.all()], ["A1", "C1"])
-        self.assertEqual(
-            [
-                r["sku"]
-                for r in items.where("qty", "not in", [5, 30])
-                .select("sku")
-                .all()
-            ],
-            ["A1", "C1"],
-        )
-        self.assertEqual(items.where("qty", "in", []).select("sku").all(), [])
-        self.assertEqual(
-            len(items.where("qty", "not in", []).select("sku").all()), 5
-        )
+        self.assertEqual(skus(q_in), ["A1", "C1"])
+        self.assertEqual(skus(items.where("qty", "not in", [5, 30])), ["A1", "C1"])
+        self.assertEqual(skus(items.where("qty", "in", [])), [])
+        self.assertEqual(len(skus(items.where("qty", "not in", []))), 5)
 
         # LIKE is case-sensitive and escapes regex characters like '.' and '('.
-        self.assertEqual(
-            [
-                r["sku"]
-                for r in items.where("name", "like", "Bolt%")
-                .select("sku")
-                .all()
-            ],
-            ["A1"],
-        )
-        self.assertEqual(
-            [
-                r["sku"]
-                for r in items.where("name", "ilike", "bolt%")
-                .select("sku")
-                .all()
-            ],
-            ["A1", "A2"],
-        )
-        self.assertEqual(
-            [
-                r["sku"]
-                for r in items.where("name", "like", "Screw.M_")
-                .select("sku")
-                .all()
-            ],
-            ["C1"],
-        )
-        self.assertEqual(
-            items.where("name", "like", "ScrewXM4").select("sku").all(), []
-        )
+        self.assertEqual(skus(items.where("name", "like", "Bolt%")), ["A1"])
+        self.assertEqual(skus(items.where("name", "ilike", "bolt%")), ["A1", "A2"])
+        self.assertEqual(skus(items.where("name", "like", "Screw.M_")), ["C1"])
+        self.assertEqual(skus(items.where("name", "like", "ScrewXM4")), [])
 
         # Uppercase operator names work the same as lowercase.
-        self.assertEqual(
-            [
-                r["sku"]
-                for r in items.where("sku", "IN", ["A1", "C1"])
-                .select("sku")
-                .all()
-            ],
-            ["A1", "C1"],
-        )
-        self.assertEqual(
-            [
-                r["sku"]
-                for r in items.where("name", "ILIKE", "bolt%")
-                .select("sku")
-                .all()
-            ],
-            ["A1", "A2"],
-        )
+        self.assertEqual(skus(items.where("sku", "IN", ["A1", "C1"])), ["A1", "C1"])
+        self.assertEqual(skus(items.where("name", "ILIKE", "bolt%")), ["A1", "A2"])
 
         # New operators also work on update() and delete().
         updated = items.where("qty", "<", 10).update(qty=10)
@@ -1562,13 +1463,15 @@ class TestBIDBMS(unittest.TestCase):
 
         # Edge cases: limit(0), offset past end, first().
         self.assertEqual(items.limit(0).select("sku").all(), [])
-        self.assertEqual(items.offset(10).select("sku").all(), [])
+        self.assertEqual(
+            items.order_by("sku").offset(10).select("sku").all(), []
+        )
         self.assertEqual(
             items.order_by("qty", "desc").select("sku").first(),
             {"sku": "B1"},
         )
         self.assertIsNone(
-            items.where("qty", ">", 100).select("sku").first()
+            items.where("qty", ">", 100).order_by("sku").select("sku").first()
         )
         self.assertIsNone(items.limit(0).select("sku").first())
         self.assertEqual(
@@ -1580,23 +1483,18 @@ class TestBIDBMS(unittest.TestCase):
             {"sku": "C1"},
         )
 
-        # Lazy validation on order_by / limit / offset.
-        bad_dir = items.order_by("qty", "sideways").select("*")
-        bad_col = items.order_by("missing").select("*")
-        bad_lim = items.limit(-1).select("*")
-        bad_lim_bool = items.limit(True).select("*")
-        bad_off = items.offset(-2).select("*")
-        for q, exc in (
-            (bad_dir, ValueError),
-            (bad_col, ValueError),
-            (bad_lim, ValueError),
-            (bad_lim_bool, TypeError),
-            (bad_off, ValueError),
-        ):
-            with self.assertRaises(exc):
-                q.all()
+        wrong: tuple[tuple[type[Exception], Callable[[], object]], ...] = (
+            (ValueError, lambda: items.order_by("qty", "sideways")),
+            (ValueError, lambda: items.limit(-1)),
+            (TypeError, lambda: items.limit(True)),
+            (ValueError, lambda: items.offset(-2)),
+            (ValueError, items.order_by("missing").select("*").all),
+        )
+        for error, run in wrong:
+            with self.assertRaises(error):
+                run()
 
-    def test_count_and_clause_guards(self) -> None:
+    def test_a_write_refuses_every_step_but_where(self) -> None:
         self._seed_items()
         items = self.db.table("items")
 
@@ -1610,10 +1508,6 @@ class TestBIDBMS(unittest.TestCase):
             items.limit(2),
             items.offset(1),
         ):
-            with self.assertRaises(ValueError):
-                bad.count()
-            with self.assertRaises(ValueError):
-                bad.explain(count=True)
             with self.assertRaises(ValueError):
                 bad.insert(sku="Z1", name="z", qty=1)
             with self.assertRaises(ValueError):
@@ -1634,9 +1528,10 @@ class TestBIDBMS(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bad.delete()
 
-    def test_sql_formats_new_operators_and_clauses_lazily(self) -> None:
-        fresh = Path(self._tmp.name) / "no_disk"
-        db = BIDBMS(fresh)
+    def test_sql_prints_its_operators_and_clauses(self) -> None:
+        db = self.db
+        columns = {"title": "text", "author": "text", "year": "int"}
+        db.create_table("books", columns, primary_key="title")
         q = (
             db.table("books")
             .where("year", ">=", 1990)
@@ -1676,7 +1571,6 @@ class TestBIDBMS(unittest.TestCase):
             db.table("books").where("year", "between", (1, 2)).select("*").sql()
         with self.assertRaises(TypeError):
             db.table("books").where("year", [], 1).select("*").sql()  # type: ignore[arg-type]
-        self.assertFalse(fresh.exists())
 
     def test_a_group_prints_its_parentheses_in_sql_and_explain(self) -> None:
         self._seed_items()
@@ -1707,10 +1601,8 @@ class TestBIDBMS(unittest.TestCase):
     def test_a_wrong_or_says_how_to_write_it(self) -> None:
         items = self.db.table("items")
         sku = ("sku", "=", "A1")
-        one_group = "or one any_of(...) or all_of(...)"
+        one_group = 'as in where("pages", ">", 600), or one any_of(...) or all_of(...)'
         for write, message in (
-            (lambda: items.or_where(*sku), "for OR, write .where(any_of(...))"),
-            (lambda: items.where_any(sku), "for OR, write .where(any_of(...))"),
             (lambda: items.where({"or": [sku]}), one_group),
             (lambda: items.where(any_of(sku), any_of(sku)), one_group),
             (lambda: any_of(*sku), "takes (column, operator, value) tuples"),
@@ -1756,7 +1648,7 @@ class TestBIDBMS(unittest.TestCase):
             (items.where("qty", "in", items.select("*")), ValueError, "one column"),
             (items.where("sku", "in", every_qty), TypeError, "sku is text and the"),
             (items.where("qty", "in", elsewhere), ValueError, "read the same database"),
-            (items.where("qty", "not in", most), ValueError, "Add .having('most',"),
+            (items.where("qty", "not in", most), ValueError, "Add .where('most',"),
         ):
             with self.assertRaisesRegex(error, re.escape(message)):
                 query.count()
@@ -1788,11 +1680,10 @@ class TestBIDBMS(unittest.TestCase):
         for run, message in (
             (lambda: self.db.table(skus).count(), 'query.as_table("name")'),
             (lambda: items.join(skus, on=on).count(), 'query.as_table("name")'),
-            (lambda: skus.as_("s"), 'write .as_table("name")'),
             (lambda: skus.as_table("Bad Name"), "Bad table name"),
             (
                 lambda: self.db.table(both.as_table("b")).count(),
-                "two columns named sku, from items.sku and s.sku",
+                "two columns named 'sku', items.sku and s.sku",
             ),
             (
                 lambda: self.db.table(skus.as_table("s")).delete_all(),
@@ -1824,18 +1715,18 @@ class TestBIDBMS(unittest.TestCase):
         items = self.db.table("items")
 
         # explain(analyze=False) does not open the table CSV file.
-        q_limit = items.where("qty", ">=", 15).limit(2).select("sku")
+        q_limit = items.where("sku", "=", "B1").limit(1).select("qty")
         plan_text = q_limit.explain()
-        self.assertIn("Project (columns=sku)", plan_text)
-        self.assertIn("-> Limit (count=2)", plan_text)
-        self.assertIn("-> Filter (qty >= 15)", plan_text)
+        self.assertIn("Project (columns=qty)", plan_text)
+        self.assertIn("-> Limit (count=1)", plan_text)
+        self.assertIn("-> Filter (sku = 'B1')", plan_text)
         self.assertIn("-> Scan (table=items, columns=sku, qty)", plan_text)
         self.assertNotIn("rows=", plan_text)
 
-        # explain(analyze=True) stops Scan early at row 3 (A1=20, A2=5, B1=30).
+        # explain(analyze=True) stops Scan at B1, the third of five rows.
         analyzed = q_limit.explain(analyze=True)
-        self.assertIn("Limit (count=2)  [rows=2,", analyzed)
-        self.assertIn("Filter (qty >= 15)  [rows=2, removed=1,", analyzed)
+        self.assertIn("Limit (count=1)  [rows=1,", analyzed)
+        self.assertIn("Filter (sku = 'B1')  [rows=1, removed=2,", analyzed)
         self.assertIn("Scan (table=items, columns=sku, qty)  [rows=3,", analyzed)
         self.assertIn("bytes=", analyzed)
 
@@ -1880,14 +1771,15 @@ class TestBIDBMS(unittest.TestCase):
         scan = executor.Scan(path, "items", columns, ("sku", "qty"))
         plan = executor.Project(
             executor.Limit(
-                executor.Filter(scan, columns, (("qty", ">=", 15),)),
+                executor.Filter(scan, columns, (("sku", "=", "B1"),)),
                 1,
             ),
-            {"sku": columns["sku"]},
+            (("sku", "sku"),),
+            columns,
         )
         self.assertIsInstance(plan, executor.Project)
         rows = executor.execute_plan(plan)
-        self.assertEqual(rows, [{"sku": "A1"}])
+        self.assertEqual(rows, [{"sku": "B1"}])
         self.assertIsNone(scan._file)
         self.assertGreater(scan.bytes_read, 0)
         # Re-opening closes any prior file handle cleanly.
@@ -2437,7 +2329,7 @@ class TestDataTypes(unittest.TestCase):
         self.assertIn("3,null\n", raw_csv)
         self.assertIn("6,hello\n", raw_csv)
 
-        reloaded = BIDBMS(self.data_dir).table("notes").select("*").all()
+        reloaded = BIDBMS(self.data_dir).table("notes").order_by("id").select("*").all()
         self.assertEqual([r["body"] for r in reloaded], awkward)
 
         # A truncated row must raise ValueError, never silently become NULL.
@@ -2475,7 +2367,7 @@ class TestDataTypes(unittest.TestCase):
         books.insert(id=3, title="Lonesome Dove", note=None, lent_at=None)
 
         def titles(q) -> list[str]:
-            return [r["title"] for r in q.select("title").all()]
+            return [r["title"] for r in q.order_by("id").select("title").all()]
 
         # Comparisons against a NULL cell yield NULL (dropped by WHERE).
         self.assertEqual(titles(books.where("lent_at", "=", d24)), ["My Struggle"])
@@ -2550,8 +2442,6 @@ class TestDataTypes(unittest.TestCase):
         self.assertEqual(titles(books.where("note", "=", "")), ["Kafka"])
         self.assertEqual(titles(books.where("note", "is", None)), ["Lonesome Dove"])
 
-        # Invalid None shapes are refused at BOTH execution and .sql().
-        fresh = BIDBMS(Path(self._tmp.name) / "lazy_sql")
         for column, op, val in [
             ("lent_at", "=", None),
             ("lent_at", "!=", None),
@@ -2566,16 +2456,15 @@ class TestDataTypes(unittest.TestCase):
             ("lent_at", "is", d24),
             ("lent_at", "is not", ""),
         ]:
-            with self.subTest(column=column, op=op, val=val):
-                with self.assertRaises(ValueError):
-                    books.where(column, op, val).select("title").all()
-                with self.assertRaises(ValueError):
-                    fresh.table("books").where(column, op, val).select("title").sql()
+            with (
+                self.subTest(column=column, op=op, val=val),
+                self.assertRaises(ValueError),
+            ):
+                books.where(column, op, val)
 
         # .sql() formatting for IS NULL / IS NOT NULL and IS [NOT] DISTINCT FROM.
         self.assertEqual(
-            fresh.table("books")
-            .where("lent_at", "is", None)
+            books.where("lent_at", "is", None)
             .where("note", "is not", None)
             .select("title")
             .sql(),
@@ -2585,8 +2474,7 @@ class TestDataTypes(unittest.TestCase):
             ),
         )
         self.assertEqual(
-            fresh.table("books")
-            .where("lent_at", "is distinct from", d24)
+            books.where("lent_at", "is distinct from", d24)
             .where("note", "is not distinct from", None)
             .select("title")
             .sql(),
@@ -2748,7 +2636,7 @@ class TestDataTypes(unittest.TestCase):
         )
         self.assertEqual(loans.copy_from_csv(src), 3)
         self.assertEqual(
-            loans.select("*").all(),
+            loans.order_by("id").select("*").all(),
             [
                 {
                     "id": 1,
@@ -3160,10 +3048,10 @@ class TestJoins(unittest.TestCase):
         self.assertEqual(
             rows,
             [
-                {"loans.id": 1, "books.title": "Lonesome Dove"},
-                {"loans.id": 2, "books.title": "Catch-22"},
-                {"loans.id": 3, "books.title": "My Struggle: Book 1"},
-                {"loans.id": 4, "books.title": "Kafka on the Shore"},
+                {"id": 1, "title": "Lonesome Dove"},
+                {"id": 2, "title": "Catch-22"},
+                {"id": 3, "title": "My Struggle: Book 1"},
+                {"id": 4, "title": "Kafka on the Shore"},
             ],
         )
 
@@ -3177,26 +3065,46 @@ class TestJoins(unittest.TestCase):
             self.loans_and_books.order_by("loans.id").select(*select).all(),
         )
 
+    def test_two_columns_of_a_join_with_one_name_need_another(self) -> None:
+        second = self.loans_and_books.where("loans.id", "=", 2)
+        call = (
+            'Write select("loans.id", "loans.book_id", "loans.friend_id", '
+            '"loans.lent_at", "loans.returned_at", "books.title", '
+            'books_id=col("books.id"))'
+        )
+        both = "has two columns named 'id', loans.id and books.id. "
+        for query, message in (
+            (second.select("*"), f'select("*") {both}{call}'),
+            (
+                second.select("loans.id", "books.id"),
+                f'select() {both}Give one another name, as in books_id=col("books.id")',
+            ),
+            (second.group_by("loans.id", "books.id"), f"group_by() {both}"),
+            (second.select("books.id", "books.id"), "Duplicate column in select(): id"),
+        ):
+            with self.assertRaisesRegex(ValueError, re.escape(message)):
+                query.first()
+        named = second.select("loans.id", books_id=col("books.id"))
+        self.assertEqual(named.first(), {"id": 2, "books_id": 9})
+
     def test_select_star_is_every_column_of_every_table_in_join_order(
         self,
     ) -> None:
-        row = self.loans_and_books.where("loans.id", "=", 2).select("*").first()
+        titles = self.db.table("books").select("title", book=col("id")).as_table("b")
+        joined = self.db.table("loans").join(titles, on=("loans.book_id", "b.book"))
+        row = joined.where("loans.id", "=", 2).select("*").first()
         self.assertEqual(
-            row,
-            {
-                "loans.id": 2,
-                "loans.book_id": 9,
-                "loans.friend_id": 1,
-                "loans.lent_at": date(2026, 11, 20),
-                "loans.returned_at": None,
-                "books.id": 9,
-                "books.title": "Catch-22",
-            },
+            list((row or {}).items()),
+            [
+                ("id", 2),
+                ("book_id", 9),
+                ("friend_id", 1),
+                ("lent_at", date(2026, 11, 20)),
+                ("returned_at", None),
+                ("title", "Catch-22"),
+                ("book", 9),
+            ],
         )
-        self.assertEqual(list(row), [
-            "loans.id", "loans.book_id", "loans.friend_id", "loans.lent_at",
-            "loans.returned_at", "books.id", "books.title",
-        ])
 
     def test_an_inner_join_drops_a_row_with_no_match(self) -> None:
         names = (
@@ -3205,7 +3113,7 @@ class TestJoins(unittest.TestCase):
             .select("friends.name")
             .all()
         )
-        self.assertNotIn({"friends.name": "Haruki Murakami"}, names)
+        self.assertNotIn({"name": "Haruki Murakami"}, names)
         self.assertEqual(len(names), 4)
 
     def test_a_left_join_keeps_a_row_with_no_match_once_with_nulls(
@@ -3218,7 +3126,7 @@ class TestJoins(unittest.TestCase):
             .all()
         )
         self.assertEqual(
-            [(r["friends.name"], r["loans.id"]) for r in rows],
+            [(r["name"], r["id"]) for r in rows],
             [
                 ("Paul Beatty", 2),
                 ("Paul Beatty", 4),
@@ -3227,14 +3135,14 @@ class TestJoins(unittest.TestCase):
                 ("Haruki Murakami", None),
             ],
         )
-        self.assertIsNone(rows[-1]["loans.lent_at"])
+        self.assertIsNone(rows[-1]["lent_at"])
 
     def test_a_left_joined_column_is_nullable_in_the_joined_row(self) -> None:
         # loans.id is NOT NULL in its table and NULL for Haruki Murakami here
         no_loan = self.friends_and_loans.where("loans.id", "is", None)
         self.assertEqual(
             no_loan.select("friends.name").all(),
-            [{"friends.name": "Haruki Murakami"}],
+            [{"name": "Haruki Murakami"}],
         )
         # a comparison with that NULL is NULL, so WHERE drops the row
         not_two = self.friends_and_loans.where("loans.id", "!=", 2)
@@ -3245,8 +3153,84 @@ class TestJoins(unittest.TestCase):
         first = self.friends_and_loans.order_by("loans.id", nulls="first")
         self.assertEqual(
             first.select("friends.name").first(),
-            {"friends.name": "Haruki Murakami"},
+            {"name": "Haruki Murakami"},
         )
+
+    def test_taking_some_rows_needs_an_order(self) -> None:
+        loans = self.db.table("loans")
+        joined = self.friends_and_loans.select("friends.name", "loans.id")
+        per_book = loans.group_by("book_id").aggregate(n=fn.count())
+        either = any_of(("id", "=", 1), ("id", "=", 2))
+        latest = loans.order_by("id", "desc").limit(1).select("*").as_table("latest")
+        newest = self.db.table("friends").left_join(
+            latest, on=("latest.friend_id", "friends.id")
+        )
+        two = loans.order_by("id").limit(2).select("id").as_table("two")
+        days = loans.select("lent_at").as_table("days")
+        by_id = 'Add .order_by("id")'
+        by_both = 'Add .order_by("friends.id").order_by("loans.id")'
+        for query, order in (
+            (loans.select("id").limit(2), by_id),
+            (loans.select("id").offset(1), by_id),
+            (loans.where("book_id", "=", 3).select("id").limit(1), by_id),
+            (loans.where("id", ">", 1).select("id").limit(1), by_id),
+            (loans.where(either).select("id").limit(1), by_id),
+            (loans.where("id", "=", col("book_id")).select("id").limit(1), by_id),
+            (joined.limit(1), by_both),
+            (joined.where("friends.id", "=", 1).limit(1), '.order_by("loans.id")'),
+            (per_book.select("n").limit(1), 'Add .order_by("book_id")'),
+            (newest.select("friends.name").limit(1), 'Add .order_by("friends.id")'),
+            (self.db.table(two).select("*").limit(1), by_id),
+            (self.db.table(days).select("*").limit(1), "Add .order_by(...)"),
+        ):
+            with self.subTest(repr(query)):
+                with self.assertRaisesRegex(ValueError, re.escape(order)):
+                    query.all()
+        some = loans.select("book_id").limit(2)
+        for query in (
+            self.db.table("books").where("id", "in", some).select("id"),
+            self.db.table(some.as_table("some")).select("book_id"),
+        ):
+            with self.assertRaisesRegex(ValueError, r"limit\(\) on loans with no"):
+                query.all()
+
+    def test_a_query_for_one_row_needs_no_order(self) -> None:
+        loans, books = self.db.table("loans"), self.db.table("books")
+        per_book = loans.group_by("book_id").aggregate(n=fn.count())
+        counts = per_book.select("book_id", "n").as_table("counts")
+        latest = loans.order_by("id", "desc").limit(1).select("*").as_table("latest")
+        with_loans = books.join("loans", on=("loans.book_id", "books.id"))
+        columns = {"id": "int", "room": "text", "number": "int"}
+        self.db.create_table(
+            "shelves", columns, primary_key="id", unique=[("room", "number")]
+        )
+        self.db.table("shelves").insert(id=1, room="hall", number=2)
+        hall = self.db.table("shelves").where("room", "=", "hall")
+        for query in (
+            hall.where("number", "=", 2),
+            loans.where("id", "=", 2),
+            loans.where(all_of(("id", "=", 2), ("book_id", ">", 0))),
+            loans.aggregate(n=fn.count()),
+            per_book.where("book_id", "=", 3),
+            with_loans.where("loans.id", "=", 2),
+            self.friends_and_loans.where("loans.id", "=", 2),
+            books.left_join(counts, on=("counts.book_id", "books.id")).where(
+                "books.id", "=", 3
+            ),
+            books.join(latest, on=("latest.book_id", "books.id")),
+        ):
+            with self.subTest(repr(query)):
+                self.assertEqual((query.limit(1).count(), query.count()), (1, 1))
+
+    def test_two_one_row_tables_can_give_two_rows_in_a_full_join(self) -> None:
+        def one(name, book_id):
+            loans = self.db.table("loans").where("book_id", "=", book_id)
+            return loans.aggregate(id=fn.max("book_id")).select("id").as_table(name)
+
+        both = self.db.table(one("a", 3)).full_join(one("b", 6), on=("b.id", "a.id"))
+        self.assertEqual(both.count(), 2)
+        with self.assertRaisesRegex(ValueError, "no order_by"):
+            both.select("a.id").first()
 
     def test_a_null_in_a_join_column_equals_nothing(self) -> None:
         for name in ("shelves", "boxes"):
@@ -3259,17 +3243,17 @@ class TestJoins(unittest.TestCase):
                 [{"id": 1, "code": "a"}, {"id": 2, "code": None}]
             )
         on = ("shelves.code", "boxes.code")
-        select = ("shelves.id", "boxes.id")
+        box = col("boxes.id")
         inner = self.db.table("shelves").join("boxes", on=on)
         self.assertEqual(
-            inner.select(*select).all(), [{"shelves.id": 1, "boxes.id": 1}]
+            inner.select("shelves.id", box=box).all(), [{"id": 1, "box": 1}]
         )
         left = self.db.table("shelves").left_join("boxes", on=on)
         self.assertEqual(
-            left.order_by("shelves.id").select(*select).all(),
+            left.order_by("shelves.id").select("shelves.id", box=box).all(),
             [
-                {"shelves.id": 1, "boxes.id": 1},
-                {"shelves.id": 2, "boxes.id": None},
+                {"id": 1, "box": 1},
+                {"id": 2, "box": None},
             ],
         )
 
@@ -3285,14 +3269,14 @@ class TestJoins(unittest.TestCase):
         self.assertEqual(
             out.all(),
             [
-                {"books.title": "Catch-22", "friends.name": "Paul Beatty"},
+                {"title": "Catch-22", "name": "Paul Beatty"},
                 {
-                    "books.title": "My Struggle: Book 1",
-                    "friends.name": "Kazuo Ishiguro",
+                    "title": "My Struggle: Book 1",
+                    "name": "Kazuo Ishiguro",
                 },
                 {
-                    "books.title": "Kafka on the Shore",
-                    "friends.name": "Paul Beatty",
+                    "title": "Kafka on the Shore",
+                    "name": "Paul Beatty",
                 },
             ],
         )
@@ -3307,7 +3291,7 @@ class TestJoins(unittest.TestCase):
             .all()
         )
         self.assertEqual(len(books), 4)
-        self.assertNotIn({"books.title": "The Unconsoled"}, books)
+        self.assertNotIn({"title": "The Unconsoled"}, books)
 
     def test_a_join_sorts_pages_and_counts(self) -> None:
         paged = (
@@ -3319,8 +3303,8 @@ class TestJoins(unittest.TestCase):
         self.assertEqual(
             paged.all(),
             [
-                {"books.title": "Lonesome Dove"},
-                {"books.title": "Kafka on the Shore"},
+                {"title": "Lonesome Dove"},
+                {"title": "Kafka on the Shore"},
             ],
         )
         self.assertEqual(self.loans_and_books.count(), 4)
@@ -3380,21 +3364,19 @@ class TestJoins(unittest.TestCase):
             "Nested Loop Left Join (friends.id = loans.friend_id)", left
         )
 
-    def test_building_a_join_touches_no_files(self) -> None:
-        fresh = BIDBMS(Path(self._tmp.name) / "fresh")
-        pending = fresh.table("loans").join("nope", on=("loans.x", "nope.y"))
-        self.assertEqual(
-            repr(pending.select("*")),
-            "Query(_table='loans', _joins=(('inner', 'nope', "
-            "('loans.x', 'nope.y')),), _filters=(), _select=('*',), "
-            "_order_by=(), _limit=None, _offset=None, "
-            "_group_by=(), _aggregates=(), _having=())",
-        )
-        self.assertFalse((Path(self._tmp.name) / "fresh").exists())
-
     def test_a_join_it_cannot_run_is_refused(self) -> None:
         loans = self.db.table("loans")
         on = ("loans.book_id", "books.id")
+        for text, make in (
+            ("on must be a pair of table.column names",
+             lambda: loans.join("books", on="loans.book_id")),  # type: ignore[arg-type]
+            ("on must be a pair of table.column names",
+             lambda: loans.join("books", on=["loans.book_id", "books.id"])),  # type: ignore[arg-type]
+            ("A table is a name or query.as_table",
+             lambda: loans.join(7, on=on)),  # type: ignore[arg-type]
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(TypeError, text):
+                make()
         wrong: list[tuple[type[Exception], str, object]] = [
             (ValueError, "Unknown table: shelves",
              loans.join("shelves", on=("loans.book_id", "shelves.id"))),
@@ -3403,12 +3385,6 @@ class TestJoins(unittest.TestCase):
              loans.join("loans", on=("loans.id", "loans.book_id"))),
             (ValueError, "Table is already in the query: books",
              loans.join("books", on=on).join("books", on=on)),
-            (TypeError, "on must be a pair of table.column names",
-             loans.join("books", on="loans.book_id")),  # type: ignore[arg-type]
-            (TypeError, "on must be a pair of table.column names",
-             loans.join("books", on=["loans.book_id", "books.id"])),  # type: ignore[arg-type]
-            (TypeError, "A table is a name or query.as_table",
-             loans.join(7, on=on)),  # type: ignore[arg-type]
             (ValueError, "on must compare a column of books with a column",
              loans.join("books", on=("loans.book_id", "loans.id"))),
             (ValueError, "on must compare a column of books with a column",
@@ -3501,24 +3477,24 @@ class TestJoins(unittest.TestCase):
             rows,
             [
                 {
-                    "catalog.title": "Lonesome Dove",
-                    "shelf_scan.isbn": "978-0-1",
-                    "shelf_scan.shelf": "A1",
+                    "title": "Lonesome Dove",
+                    "isbn": "978-0-1",
+                    "shelf": "A1",
                 },
                 {
-                    "catalog.title": "Catch-22",
-                    "shelf_scan.isbn": None,
-                    "shelf_scan.shelf": None,
+                    "title": "Catch-22",
+                    "isbn": None,
+                    "shelf": None,
                 },
                 {
-                    "catalog.title": "The Unconsoled",
-                    "shelf_scan.isbn": "978-0-3",
-                    "shelf_scan.shelf": "B2",
+                    "title": "The Unconsoled",
+                    "isbn": "978-0-3",
+                    "shelf": "B2",
                 },
                 {
-                    "catalog.title": None,
-                    "shelf_scan.isbn": "978-0-9",
-                    "shelf_scan.shelf": "C4",
+                    "title": None,
+                    "isbn": "978-0-9",
+                    "shelf": "C4",
                 },
             ],
         )
@@ -3528,7 +3504,7 @@ class TestJoins(unittest.TestCase):
         )
         self.assertEqual(
             uncataloged.all(),
-            [{"shelf_scan.isbn": "978-0-9", "shelf_scan.shelf": "C4"}],
+            [{"isbn": "978-0-9", "shelf": "C4"}],
         )
         self.assertEqual(
             reconcile.select("catalog.title", "shelf_scan.shelf").sql(),
@@ -3565,15 +3541,15 @@ class TestJoins(unittest.TestCase):
             .full_join("boxes", on=("shelves.code", "boxes.code"))
             .order_by("shelves.id")
             .order_by("boxes.id")
-            .select("shelves.id", "boxes.id")
+            .select("shelves.id", box=col("boxes.id"))
         )
         # NULL never matches NULL, so both NULL rows stay separate
         self.assertEqual(
             full.all(),
             [
-                {"shelves.id": 1, "boxes.id": 1},
-                {"shelves.id": 2, "boxes.id": None},
-                {"shelves.id": None, "boxes.id": 2},
+                {"id": 1, "box": 1},
+                {"id": 2, "box": None},
+                {"id": None, "box": 2},
             ],
         )
 
@@ -3581,8 +3557,8 @@ class TestJoins(unittest.TestCase):
         self.assertEqual(
             full.all(),
             [
-                {"shelves.id": None, "boxes.id": 1},
-                {"shelves.id": None, "boxes.id": 2},
+                {"id": None, "box": 1},
+                {"id": None, "box": 2},
             ],
         )
 
@@ -3686,7 +3662,7 @@ class TestGroupBy(unittest.TestCase):
                 distinct_books=fn.count_distinct("books.id"),
                 total_copies=fn.count("copies.id"),
             )
-            .having("distinct_books", ">=", 2)
+            .where("distinct_books", ">=", 2)
             .order_by("total_copies", "desc")
             .order_by("authors.name")
             .select("authors.name", "distinct_books", "total_copies")
@@ -3863,7 +3839,7 @@ class TestGroupBy(unittest.TestCase):
             self.books.where("pages", ">=", 450)
             .group_by("author_id")
             .aggregate(n=fn.count())
-            .having("n", ">=", 2)
+            .where("n", ">=", 2)
             .select("*")
         )
         self.assertEqual(long_books.all(), [{"author_id": 2, "n": 2}])
@@ -3880,8 +3856,8 @@ class TestGroupBy(unittest.TestCase):
         self.assertEqual(
             self.shelf_by_author.all(),
             [
-                {"authors.name": "McMurtry", "distinct_books": 2, "total_copies": 3},
-                {"authors.name": "Murakami", "distinct_books": 2, "total_copies": 2},
+                {"name": "McMurtry", "distinct_books": 2, "total_copies": 3},
+                {"name": "Murakami", "distinct_books": 2, "total_copies": 2},
             ],
         )
 
@@ -3901,7 +3877,7 @@ class TestGroupBy(unittest.TestCase):
             unread.all(),
             [
                 {
-                    "books.title": "Last Picture Show",
+                    "title": "Last Picture Show",
                     "row_count": 1,
                     "attempts": 0,
                     "finishes": 0,
@@ -3930,6 +3906,7 @@ class TestGroupBy(unittest.TestCase):
             .sql(),
             ("SELECT author_id, COUNT(*) AS n FROM books GROUP BY author_id", []),
         )
+        self.assertEqual(fn.count("*"), fn.count())
 
     def test_explain_names_hash_aggregate_and_plain_aggregate(self) -> None:
         grouped = self.books.group_by("author_id").aggregate(n=fn.count())
@@ -3959,19 +3936,11 @@ class TestGroupBy(unittest.TestCase):
         message = "Column 'title' must appear in group_by\\(\\) or be used in aggregate"
         for bad in (
             grouped.select("author_id", "title"),
-            grouped.having("title", "=", "Kafka").select("*"),
+            grouped.where("title", "=", "Kafka").select("*"),
             grouped.order_by("title").select("*"),
         ):
             with self.assertRaisesRegex(ValueError, message):
                 bad.all()
-
-    def test_having_needs_group_by_or_aggregate(self) -> None:
-        ungrouped = self.books.having("pages", ">", 100).select("title")
-        message = "having\\(\\) requires group_by\\(\\) or aggregate\\(\\)"
-        with self.assertRaisesRegex(ValueError, message):
-            ungrouped.all()
-        with self.assertRaisesRegex(ValueError, message):
-            ungrouped.sql()
 
     def test_group_by_and_aggregate_refuse_bad_shapes(self) -> None:
         books = self.books
@@ -3980,7 +3949,7 @@ class TestGroupBy(unittest.TestCase):
             (
                 lambda: books.group_by("author_id").group_by("pages"),
                 ValueError,
-                "can only be called once",
+                "takes all its columns at once",
             ),
             (
                 lambda: books.group_by("author_id", "author_id"),
@@ -3989,9 +3958,9 @@ class TestGroupBy(unittest.TestCase):
             ),
             (books.aggregate, ValueError, "requires at least one aggregate"),
             (
-                lambda: books.aggregate(n=("total", "pages")),
+                lambda: books.aggregate(n=("sum", "pages")),
                 TypeError,
-                r"such as fn.sum\(\"pages\"\), not \('total', 'pages'\)",
+                r"such as fn.sum\(\"pages\"\), not \('sum', 'pages'\)",
             ),
             (
                 lambda: books.aggregate(n=fn.sum("*")),
@@ -3999,14 +3968,9 @@ class TestGroupBy(unittest.TestCase):
                 r"fn.sum\(\) needs a column's name, not '\*'",
             ),
             (
-                lambda: books.aggregate(n=fn.max(["pages"])),
+                lambda: books.aggregate(n=fn.max(col("pages"))),
                 TypeError,
-                r"fn.max\(\) takes a column's name, not",
-            ),
-            (
-                lambda: books.aggregate(n=fn.count()).aggregate(n=fn.max("id")),
-                ValueError,
-                "Duplicate aggregate name: n",
+                r"fn.max\(\) takes the column's name alone: 'pages'",
             ),
         ):
             with self.subTest(message=message):
@@ -4034,14 +3998,12 @@ class TestGroupBy(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "collides with group_by\\(\\) column"):
             clash.all()
 
-    def test_writes_and_count_refuse_grouping(self) -> None:
+    def test_a_write_refuses_grouping(self) -> None:
         for bad in (
             self.books.group_by("author_id"),
             self.books.aggregate(n=fn.count()),
-            self.books.group_by("author_id").having("author_id", "=", 1),
+            self.books.group_by("author_id").where("author_id", "=", 1),
         ):
-            with self.assertRaisesRegex(ValueError, "cannot be used with"):
-                bad.count()
             with self.assertRaisesRegex(ValueError, "cannot be used with"):
                 bad.delete_all()
 

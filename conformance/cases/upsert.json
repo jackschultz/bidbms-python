@@ -1,0 +1,30 @@
+{
+ "tables": [
+  {"name": "reviews", "primary_key": ["id"], "unique": [["user_id", "book_id"]], "columns": [{"name": "id", "type": "int"}, {"name": "user_id", "type": "int"}, {"name": "book_id", "type": "int", "nullable": true}, {"name": "rating", "type": "decimal", "nullable": true}]}
+ ],
+ "rows": {
+  "reviews": [
+    [1, 1, 1, "4.95"],
+    [2, 1, 2, "4.75"],
+    [3, 2, 1, null]
+  ]
+ },
+ "cases": [
+  {"name": "upsert_updates_the_row_that_is_there", "steps": [
+    {"upsert": {"table": "reviews", "key": ["id"], "values": {"id": 2, "user_id": 1, "book_id": 2, "rating": "4.80"}}}]},
+  {"name": "upsert_inserts_a_new_row", "steps": [
+    {"upsert": {"table": "reviews", "key": ["id"], "values": {"id": 4, "user_id": 2, "book_id": 2, "rating": "4.00"}}}]},
+  {"name": "upsert_by_two_columns", "about": "The same row twice adds one row, not two.", "steps": [
+    {"upsert": {"table": "reviews", "key": ["user_id", "book_id"], "values": {"id": 9, "user_id": 2, "book_id": 2, "rating": "3.00"}}},
+    {"upsert": {"table": "reviews", "key": ["user_id", "book_id"], "values": {"id": 9, "user_id": 2, "book_id": 2, "rating": "4.00"}}}]},
+  {"name": "upsert_the_key_in_another_order", "steps": [
+    {"upsert": {"table": "reviews", "key": ["book_id", "user_id"], "values": {"id": 2, "user_id": 1, "book_id": 2, "rating": "1.00"}}}]},
+  {"name": "upsert_can_set_null", "steps": [
+    {"upsert": {"table": "reviews", "key": ["id"], "values": {"id": 2, "user_id": 1, "book_id": 2, "rating": null}}}]},
+  {"name": "upsert_breaks_another_key", "about": "Found by its id, and then it would take another row's person and book.", "steps": [
+    {"upsert": {"table": "reviews", "key": ["id"], "values": {"id": 2, "user_id": 1, "book_id": 1, "rating": "4.00"}}},
+    {"upsert": {"table": "reviews", "key": ["id"], "values": {"id": 7, "user_id": 1, "book_id": 1, "rating": "4.00"}}}]},
+  {"name": "upsert_with_null_in_the_key", "about": "NULL never equals NULL, so PostgreSQL adds a row on every call.", "shows": ["upsert-null-key"], "steps": [
+    {"upsert": {"table": "reviews", "key": ["user_id", "book_id"], "values": {"id": 5, "user_id": 1, "book_id": null, "rating": "4.00"}}}]}
+ ]
+}

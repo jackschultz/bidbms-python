@@ -78,9 +78,10 @@ keys, which it does not do on its own.
   `expected/postgresql.json`, so a run needs no server and a new PostgreSQL
   version shows up as a diff of that file.
 - **Random cases** are made from a seed (`generate.py`): a table of one to
-  four columns of any type, with keys, and up to 30 writes and reads. They
-  use only the features every engine in the run has. A failing case is cut
-  down to the fewest steps that still fail and printed with its seed.
+  four columns of any type, with keys and a few rows, and up to 30 writes and
+  reads. They use every feature that the engine and the reference both have, so
+  a seed can make a different case for each engine. A failing case is cut down
+  to the fewest steps that still fail and printed with its seed.
 
 bidbms also prints SQL for a query (`Query.sql()`). The suite runs that SQL
 on SQLite and PostgreSQL and expects the rows bidbms itself answered with.
@@ -109,6 +110,19 @@ a filter needs any one, or every one, of its own:
           "where": [["returned_at", "is", null],
                     {"any_of": [["friend_id", "=", 2],
                                 {"all_of": [["id", ">", 3], ["id", "<", 6]]}]}]}}
+```
+
+Where a column goes, a function can go as `[function, column]`, arithmetic as
+`[left, sign, right]`, and a window as `{"window": function}`. In a `select` or a
+`group_by` each has a name:
+
+```json
+{"read": {"table": "books",
+          "select": ["title",
+                     {"written": ["year", "finished_at"]},
+                     {"more": ["pages", "+", 1]},
+                     {"n": {"window": ["rank"], "per": ["author"], "order_by": [["pages", "desc"]]}}],
+          "keep": [["n", "=", 1]]}}
 ```
 
 The value in a filter can be another read, a subquery, which selects one column.
@@ -143,6 +157,43 @@ column or an aggregate's name:
           "having": [["book_count", ">=", 2]]}}
 ```
 
+`percentile` takes how far along as a third item, and `limit_per` is how many
+rows to keep for each value of some columns:
+
+```json
+{"read": {"table": "books", "aggregate": {"typical": ["percentile", "pages", "0.5"]}}}
+{"read": {"table": "reads", "select": ["book_id"], "limit_per": [1, ["user_id"]],
+          "order_by": [["finished_at", "desc"], ["id"]]}}
+```
+
+A function is a list of its name, what it reads and its other arguments. It can
+stand where a column does: in `select` and `group_by` under a name, and as the
+value in a filter inside `call`:
+
+```json
+{"read": {"table": "reads", "group_by": [{"y": ["year", "finished_at"]}],
+          "aggregate": {"months": ["count_distinct", ["month", "finished_at"]]},
+          "order_by": [["y"]]}}
+{"read": {"table": "reads", "select": ["id"], "order_by": [["id"]],
+          "where": [[["date_trunc", "finished_at", "month"], "=", "2025-08-01"],
+                    ["pages", "<", {"call": ["year", "finished_at"]}]]}}
+```
+
+A read has the clauses of a `SELECT`, in SQL's order. A `query` has the steps of
+bidbms's API, in the order they take effect:
+
+```json
+{"query": {"table": "books",
+           "steps": [{"order_by": ["pages", "desc"]}, {"order_by": ["id"]},
+                     {"limit": 3},
+                     {"where": ["author", "=", "Haruki Murakami"]},
+                     {"select": ["title"]}]}}
+```
+
+Each step holds what one call takes, `limit_per` and `join` too, and
+`"count": true` counts the rows they leave. On SQLite and PostgreSQL every step is
+a `SELECT` of its own in a `WITH`, so none can run out of turn.
+
 A case needs every type its answers and its `having` hold, not only its tables' types: `sum`
 of an `int` column answers a `decimal`, so SQLite, which has no decimal type,
 leaves that case out.
@@ -160,6 +211,7 @@ answers "not built" until it has the feature the case needs.
 | `differences.py` | Every allowed difference, and exactly which answers each covers |
 | `run.py` | Runs cases on engines and judges them |
 | `generate.py` | Random cases, and cutting a failing one down |
+| `random_query.py` | The random `query` in those, a step at a time |
 | `report.py` | The tables it prints |
 
 To add:
@@ -170,6 +222,9 @@ To add:
   has from the package, so the waiting cases start to run.
 - **A kind of step:** a class in `shapes.py` and a `do_<kind>` method in each
   engine that has it. An engine without the method answers "not built".
+- **A function:** its type in `FUNCTIONS` in `shapes.py`, its SQL in
+  `FUNCTION_SQL` in `engines/sql.py`, and values to compare it with in
+  `ANSWERS` in `generate.py`.
 - **An engine:** a class with `features`, `start`, `load` and its `do_<kind>`
   methods. An SQL engine starts from `SqlEngine`.
 - **A difference:** an entry in `differences.py`, a case that names it in

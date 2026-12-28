@@ -38,6 +38,9 @@ from conformance.shapes import (
     outcome_from_json,
     outcome_to_json,
 )
+from tests.reversed_rows import reverse_rows
+
+setUpModule = reverse_rows
 
 CASES = load_cases()
 RANDOM_CASES = int(os.environ.get("BIDBMS_CONFORMANCE_CASES", "200"))

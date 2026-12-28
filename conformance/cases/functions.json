@@ -1,0 +1,106 @@
+{"tables": [
+  {"name": "books", "primary_key": ["id"], "columns": [
+    {"name": "id", "type": "int"},
+    {"name": "title", "type": "text"},
+    {"name": "year", "type": "int"}]},
+  {"name": "reads", "primary_key": ["id"], "foreign_keys": {"book_id": ["books", "id"]}, "columns": [
+    {"name": "id", "type": "int"},
+    {"name": "user_id", "type": "int"},
+    {"name": "book_id", "type": "int"},
+    {"name": "finished_at", "type": "date", "nullable": true}]}],
+ "rows": {
+  "books": [
+    [1, "Killing Commendatore", 2017],
+    [2, "Kafka on the Shore", 2002],
+    [3, "The City and Its Uncertain Walls", 2024]],
+  "reads": [
+    [1, 1, 1, "2025-08-02"],
+    [2, 1, 2, "2024-08-10"],
+    [3, 1, 3, "2025-02-26"],
+    [4, 1, 3, "2024-12-30"],
+    [5, 1, 2, null],
+    [6, 2, 1, "2024-08-31"],
+    [7, 2, 2, "2025-08-01"],
+    [8, 2, 2, null]]},
+ "cases": [
+  {"name": "books_finished_each_year",
+   "about": "A read with no finish date is in a year that is NULL.",
+   "steps": [
+    {"read": {"table": "reads", "group_by": [{"y": ["year", "finished_at"]}], "aggregate": {"books": ["count", "*"]}, "order_by": [["y"]]}}]},
+  {"name": "a_month_is_a_number_and_joins_the_same_month_of_two_years",
+   "steps": [
+    {"read": {"table": "reads", "group_by": [{"m": ["month", "finished_at"]}], "aggregate": {"books": ["count", "*"]}, "order_by": [["m"]]}}]},
+  {"name": "a_truncated_month_keeps_the_same_month_of_two_years_apart",
+   "steps": [
+    {"read": {"table": "reads", "where": [["finished_at", "is not", null]], "group_by": [{"m": ["date_trunc", "finished_at", "month"]}], "aggregate": {"books": ["count", "*"]}, "order_by": [["m"]]}}]},
+  {"name": "a_year_for_each_person",
+   "steps": [
+    {"read": {"table": "reads", "group_by": ["user_id", {"y": ["year", "finished_at"]}], "aggregate": {"books": ["count", "*"]}, "having": [["y", ">=", 2025]], "order_by": [["user_id"], ["y"]]}}]},
+  {"name": "sort_by_a_year_that_is_not_selected",
+   "steps": [
+    {"read": {"table": "reads", "group_by": [{"y": ["year", "finished_at"]}], "aggregate": {"books": ["count", "*"]}, "select": ["books"], "order_by": [["y", "desc"]]}}]},
+  {"name": "a_year_named_like_a_column",
+   "about": "The name is the year here, though the table has a column by that name.",
+   "steps": [
+    {"read": {"table": "reads", "group_by": [{"user_id": ["year", "finished_at"]}], "aggregate": {"books": ["count", "*"]}, "order_by": [["user_id"]]}}]},
+  {"name": "the_first_day_of_each_unit",
+   "about": "A week starts on a Monday, so 2025-01-01 is in a week that starts in 2024.",
+   "tables": [{"name": "days", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "day", "type": "date", "nullable": true}]}],
+   "rows": {"days": [[1, "2025-01-01"], [2, "2024-12-30"], [3, "2024-12-29"], [4, "2024-02-29"], [5, "0001-01-01"], [6, "9999-12-31"], [7, null]]},
+   "steps": [
+    {"read": {"table": "days", "order_by": [["id"]], "select": ["day",
+      {"y": ["date_trunc", "day", "year"]}, {"q": ["date_trunc", "day", "quarter"]}, {"m": ["date_trunc", "day", "month"]}, {"w": ["date_trunc", "day", "week"]}]}}]},
+  {"name": "select_a_function_beside_a_column",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", {"y": ["year", "finished_at"]}, {"m": ["month", "finished_at"]}], "order_by": [["id"]]}}]},
+  {"name": "filter_by_a_function",
+   "about": "The year of NULL is NULL, which != leaves out and is distinct from keeps.",
+   "steps": [
+    {"read": {"table": "reads", "where": [[["year", "finished_at"], "=", 2025]], "order_by": [["id"]]}},
+    {"read": {"table": "reads", "where": [[["year", "finished_at"], "!=", 2025]], "order_by": [["id"]]}},
+    {"read": {"table": "reads", "where": [[["year", "finished_at"], "is distinct from", 2025]], "order_by": [["id"]]}},
+    {"read": {"table": "reads", "where": [[["year", "finished_at"], "is", null]], "order_by": [["id"]]}},
+    {"read": {"table": "reads", "where": [[["month", "finished_at"], "in", [2, 12]]], "order_by": [["id"]]}},
+    {"read": {"table": "reads", "where": [[["month", "finished_at"], "not in", [2, 12]]], "order_by": [["id"]]}},
+    {"read": {"table": "reads", "where": [{"any_of": [[["month", "finished_at"], "=", 2], [["date_trunc", "finished_at", "month"], "=", "2024-08-01"]]}], "order_by": [["id"]]}}]},
+  {"name": "compare_a_column_with_a_function",
+   "about": "A read in the year its book came out, and then the reads in a later year.",
+   "steps": [
+    {"read": {"table": "reads", "joins": [{"table": "books", "on": ["reads.book_id", "books.id"]}], "where": [["books.year", "=", {"call": ["year", "reads.finished_at"]}]], "select": ["books.title", "reads.finished_at"]}},
+    {"read": {"table": "reads", "joins": [{"table": "books", "on": ["reads.book_id", "books.id"]}], "where": [[["year", "reads.finished_at"], ">", {"col": "books.year"}]], "select": ["reads.id"], "order_by": [["reads.id"], ["books.id"]]}}]},
+  {"name": "sort_by_a_function",
+   "steps": [
+    {"read": {"table": "reads", "order_by": [[["month", "finished_at"], "desc", "first"], ["id"]]}},
+    {"read": {"table": "reads", "select": ["id", {"y": ["year", "finished_at"]}], "order_by": [["y", "desc"], ["id"]]}},
+    {"read": {"table": "reads", "select": ["id", {"y": ["year", "finished_at"]}], "order_by": [[["year", "finished_at"]], ["id", "desc"]]}}]},
+  {"name": "sort_by_a_name_the_select_gives_and_a_column_has",
+   "about": "ORDER BY takes the select's name first, and WHERE only knows the column.",
+   "steps": [
+    {"read": {"table": "reads", "where": [["user_id", "=", 1]], "select": ["id", {"user_id": ["month", "finished_at"]}], "order_by": [["user_id"], ["id"]]}}]},
+  {"name": "the_last_read_of_each_year",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", "finished_at"], "limit_per": [1, [["year", "finished_at"]]], "order_by": [["finished_at", "desc"], ["id"]]}},
+    {"read": {"table": "reads", "select": ["id", {"y": ["year", "finished_at"]}], "limit_per": [1, ["user_id", "y"]], "order_by": [["y"], ["user_id"], ["id", "desc"]]}}]},
+  {"name": "total_a_function",
+   "steps": [
+    {"read": {"table": "reads", "aggregate": {"years": ["count_distinct", ["year", "finished_at"]], "earliest": ["min", ["month", "finished_at"]], "last": ["max", ["date_trunc", "finished_at", "year"]]}}},
+    {"read": {"table": "reads", "group_by": ["user_id"], "aggregate": {"years": ["count_distinct", ["year", "finished_at"]], "dated": ["count", ["year", "finished_at"]]}, "order_by": [["user_id"]]}}]},
+  {"name": "a_function_of_a_total",
+   "steps": [
+    {"read": {"table": "reads", "group_by": ["user_id"], "aggregate": {"last": ["max", "finished_at"]}, "select": ["user_id", {"y": ["year", "last"]}], "having": [[["month", "last"], "=", 8]], "order_by": [[["year", "last"]], ["user_id"]]}}]},
+  {"name": "a_function_of_a_grouped_column",
+   "steps": [
+    {"read": {"table": "reads", "group_by": ["finished_at"], "having": [[["year", "finished_at"], "=", 2024]], "select": ["finished_at", {"m": ["month", "finished_at"]}], "order_by": [["finished_at"]]}}]},
+  {"name": "a_function_of_a_function",
+   "about": "The first month of the quarter each one finished in.",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", {"m": ["month", ["date_trunc", "finished_at", "quarter"]]}], "order_by": [["id"]]}}]},
+  {"name": "a_function_in_a_query_inside_a_query",
+   "steps": [
+    {"read": {"table": "books", "where": [["year", "in", {"query": {"table": "reads", "select": [{"y": ["year", "finished_at"]}]}}]], "order_by": [["id"]]}},
+    {"read": {"table": "each_year", "with": {"each_year": {"table": "reads", "select": ["user_id", {"y": ["year", "finished_at"]}]}}, "group_by": ["y"], "aggregate": {"reads": ["count", "*"]}, "order_by": [["y"]]}}]},
+  {"name": "write_the_rows_a_function_picks",
+   "steps": [
+    {"count": {"table": "reads", "where": [[["year", "finished_at"], "=", 2024]]}},
+    {"update": {"table": "reads", "values": {"user_id": 3}, "where": [[["month", "finished_at"], "=", 8]]}},
+    {"delete": {"table": "reads", "where": [[["year", "finished_at"], "<", 2025]]}}]}]}

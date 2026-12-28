@@ -1,5 +1,52 @@
 {
  "cases": {
+  "a_column_and_a_number": {
+   "digest": "5af5ac84004fcd22",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "more",
+       "less",
+       "twice"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        844,
+        842,
+        1686
+       ],
+       [
+        "The Last Picture Show",
+        281,
+        279,
+        560
+       ],
+       [
+        "Kafka on the Shore",
+        468,
+        466,
+        934
+       ],
+       [
+        "The Morning Star",
+        667,
+        665,
+        1332
+       ]
+      ],
+      "types": [
+       "text",
+       "int",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "a_column_compared_with_a_column": {
    "digest": "d4d3ac9828a3de88",
    "outcomes": [
@@ -77,6 +124,37 @@
     },
     {
      "number": 3
+    }
+   ]
+  },
+  "a_column_named_for_itself": {
+   "digest": "b5d87e98e5295efb",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "pages"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        844
+       ],
+       [
+        "Kafka on the Shore",
+        468
+       ],
+       [
+        "The Morning Star",
+        667
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
     }
    ]
   },
@@ -190,6 +268,330 @@
     }
    ]
   },
+  "a_date_and_a_number_of_days": {
+   "digest": "f6283bd00033e0ee",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "due",
+       "also_due",
+       "asked",
+       "left"
+      ],
+      "rows": [
+       [
+        1,
+        "2026-09-04",
+        "2026-09-04",
+        "2026-07-29",
+        138
+       ],
+       [
+        2,
+        "2026-10-10",
+        "2026-10-10",
+        "2026-09-03",
+        102
+       ],
+       [
+        3,
+        "2026-12-28",
+        "2026-12-28",
+        "2026-11-21",
+        23
+       ],
+       [
+        4,
+        "2024-03-29",
+        "2024-03-29",
+        "2024-02-21",
+        1027
+       ]
+      ],
+      "types": [
+       "int",
+       "date",
+       "date",
+       "date",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_float_too_small_to_hold_is_zero": {
+   "digest": "a49e0cd43a2a2739",
+   "outcomes": [
+    {
+     "refused": "bad_value"
+    }
+   ]
+  },
+  "a_function_in_a_query_inside_a_query": {
+   "digest": "9b28c41a94b5f4c9",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "title",
+       "year"
+      ],
+      "rows": [
+       [
+        3,
+        "The City and Its Uncertain Walls",
+        2024
+       ]
+      ],
+      "types": [
+       "int",
+       "text",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "y",
+       "reads"
+      ],
+      "rows": [
+       [
+        2024,
+        3
+       ],
+       [
+        2025,
+        3
+       ],
+       [
+        null,
+        2
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_function_of_a_function": {
+   "digest": "bc0db78219bae498",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "m"
+      ],
+      "rows": [
+       [
+        1,
+        7
+       ],
+       [
+        2,
+        7
+       ],
+       [
+        3,
+        1
+       ],
+       [
+        4,
+        10
+       ],
+       [
+        5,
+        null
+       ],
+       [
+        6,
+        7
+       ],
+       [
+        7,
+        7
+       ],
+       [
+        8,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_function_of_a_grouped_column": {
+   "digest": "a7d00b7e3eafc7f7",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "finished_at",
+       "m"
+      ],
+      "rows": [
+       [
+        "2024-08-10",
+        8
+       ],
+       [
+        "2024-08-31",
+        8
+       ],
+       [
+        "2024-12-30",
+        12
+       ]
+      ],
+      "types": [
+       "date",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_function_of_a_total": {
+   "digest": "dd8286c019375d6c",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "user_id",
+       "y"
+      ],
+      "rows": [
+       [
+        1,
+        2025
+       ],
+       [
+        2,
+        2025
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_function_of_arithmetic": {
+   "digest": "84cbfe8bc51d9dc0",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "due",
+       "next_year"
+      ],
+      "rows": [
+       [
+        1,
+        9,
+        2027
+       ],
+       [
+        2,
+        10,
+        2027
+       ],
+       [
+        3,
+        12,
+        2027
+       ],
+       [
+        4,
+        3,
+        2025
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_joined_column_goes_without_its_table_once_selected": {
+   "digest": "e6e48916d54b1e92",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "book"
+      ],
+      "rows": [
+       [
+        "After Dark",
+        5
+       ],
+       [
+        "Kafka on the Shore",
+        3
+       ],
+       [
+        "Norwegian Wood",
+        4
+       ],
+       [
+        "The Last Picture Show",
+        2
+       ],
+       [
+        "The Morning Star",
+        6
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "author",
+       "reads"
+      ],
+      "rows": [
+       [
+        "Haruki Murakami",
+        3
+       ],
+       [
+        "Karl Ove Knausg\u00e5rd",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "a_joined_query_drops_its_table_names": {
    "digest": "541f4ac73c33c248",
    "outcomes": [
@@ -212,6 +614,224 @@
       "types": [
        "text",
        "text"
+      ]
+     }
+    }
+   ]
+  },
+  "a_limit_beside_an_offset_is_one_page": {
+   "digest": "a801fec28f0f1e2f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        2
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_limit_of_a_limit": {
+   "digest": "104013c32dcb8116",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        2
+       ],
+       [
+        3
+       ],
+       [
+        4
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_median_beside_every_row": {
+   "digest": "27b295680785390f",
+   "outcomes": [
+    {
+     "crashed": "FeatureNotSupported: OVER is not supported for ordered-set aggregate percentile_cont\nLINE 1: SELECT \"title\" AS \"title\", percentile_cont(0.5) WITHIN GROUP...\n                                   ^"
+    }
+   ]
+  },
+  "a_month_is_a_number_and_joins_the_same_month_of_two_years": {
+   "digest": "afc6067848b31791",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "m",
+       "books"
+      ],
+      "rows": [
+       [
+        2,
+        1
+       ],
+       [
+        8,
+        4
+       ],
+       [
+        12,
+        1
+       ],
+       [
+        null,
+        2
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_name_from_totals": {
+   "digest": "7c5518da12dbd970",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "author",
+       "each",
+       "more",
+       "place"
+      ],
+      "rows": [
+       [
+        "Haruki Murakami",
+        "353.0000000000000000",
+        "354.0000000000000000",
+        3
+       ],
+       [
+        "Karl Ove Knausg\u00e5rd",
+        "666.0000000000000000",
+        "667.0000000000000000",
+        1
+       ],
+       [
+        "Larry McMurtry",
+        "561.5000000000000000",
+        "562.5000000000000000",
+        2
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "decimal",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_name_that_was_a_column_is_the_new_one_from_there": {
+   "digest": "ba5aa33ce2eb7bcb",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "pages"
+      ],
+      "rows": [
+       [
+        "The Last Picture Show",
+        4
+       ],
+       [
+        "Norwegian Wood",
+        2
+       ],
+       [
+        "After Dark",
+        3
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
       ]
      }
     }
@@ -361,6 +981,41 @@
     }
    ]
   },
+  "a_number_and_a_column": {
+   "digest": "d4a899a4b8dcc4e4",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "age"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        41
+       ],
+       [
+        "The Last Picture Show",
+        60
+       ],
+       [
+        "Kafka on the Shore",
+        24
+       ],
+       [
+        "The Morning Star",
+        6
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "a_query_of_a_query": {
    "digest": "92a3e2c8af770cee",
    "outcomes": [
@@ -376,6 +1031,414 @@
       ],
       "types": [
        "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "a_running_total": {
+   "digest": "1bfe6f6e51499783",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "so_far",
+       "average",
+       "longest"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "843",
+        "843.0000000000000000",
+        843
+       ],
+       [
+        "The Last Picture Show",
+        "1123",
+        "561.5000000000000000",
+        843
+       ],
+       [
+        "Kafka on the Shore",
+        "1590",
+        "530.0000000000000000",
+        843
+       ],
+       [
+        "Norwegian Wood",
+        "1886",
+        "471.5000000000000000",
+        843
+       ],
+       [
+        "After Dark",
+        "2182",
+        "436.4000000000000000",
+        843
+       ],
+       [
+        "The Morning Star",
+        "2848",
+        "474.6666666666666667",
+        843
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "decimal",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_running_total_for_each_group": {
+   "digest": "a5b84ef89e935fee",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "so_far"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "843"
+       ],
+       [
+        "The Last Picture Show",
+        "1123"
+       ],
+       [
+        "Kafka on the Shore",
+        "467"
+       ],
+       [
+        "Norwegian Wood",
+        "763"
+       ],
+       [
+        "After Dark",
+        "1059"
+       ],
+       [
+        "The Morning Star",
+        "666"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "a_running_total_through_two_reads_on_one_day": {
+   "digest": "e88fedc087f9b5e5",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "finished_at",
+       "so_far"
+      ],
+      "rows": [
+       [
+        1,
+        "2021-09-06",
+        1
+       ],
+       [
+        2,
+        "2023-07-02",
+        2
+       ],
+       [
+        3,
+        "2023-08-24",
+        3
+       ],
+       [
+        4,
+        "2023-08-24",
+        4
+       ],
+       [
+        5,
+        "2024-08-10",
+        5
+       ],
+       [
+        6,
+        null,
+        6
+       ],
+       [
+        7,
+        null,
+        7
+       ]
+      ],
+      "types": [
+       "int",
+       "date",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_second_select_reads_the_first": {
+   "digest": "6e3ebddc847375dd",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "place"
+      ],
+      "rows": [
+       [
+        "After Dark",
+        4
+       ],
+       [
+        "Kafka on the Shore",
+        4
+       ],
+       [
+        "Lonesome Dove",
+        2
+       ],
+       [
+        "Norwegian Wood",
+        4
+       ],
+       [
+        "The Last Picture Show",
+        2
+       ],
+       [
+        "The Morning Star",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_tie_shares_a_place_until_the_key_breaks_it": {
+   "digest": "cfc77f71b42d3f55",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "place",
+       "n"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1,
+        1
+       ],
+       [
+        "The Morning Star",
+        2,
+        2
+       ],
+       [
+        "Kafka on the Shore",
+        3,
+        3
+       ],
+       [
+        "Norwegian Wood",
+        4,
+        4
+       ],
+       [
+        "After Dark",
+        4,
+        5
+       ],
+       [
+        "The Last Picture Show",
+        6,
+        6
+       ]
+      ],
+      "types": [
+       "text",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_total_beside_every_row": {
+   "digest": "6737217c174dfe15",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "by_author",
+       "books"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "1123",
+        6
+       ],
+       [
+        "The Last Picture Show",
+        "1123",
+        6
+       ],
+       [
+        "Kafka on the Shore",
+        "1059",
+        6
+       ],
+       [
+        "Norwegian Wood",
+        "1059",
+        6
+       ],
+       [
+        "After Dark",
+        "1059",
+        6
+       ],
+       [
+        "The Morning Star",
+        "666",
+        6
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_total_of_rows_alike_in_two_columns": {
+   "digest": "3386de6f0b423e5f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "n"
+      ],
+      "rows": [
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        1
+       ],
+       [
+        3,
+        2
+       ],
+       [
+        4,
+        2
+       ],
+       [
+        5,
+        1
+       ],
+       [
+        6,
+        1
+       ],
+       [
+        7,
+        1
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_total_of_totals": {
+   "digest": "bd9f4392e84b7949",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "authors",
+       "most"
+      ],
+      "rows": [
+       [
+        3,
+        3
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_truncated_month_keeps_the_same_month_of_two_years_apart": {
+   "digest": "c9c95388b6ff11b0",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "m",
+       "books"
+      ],
+      "rows": [
+       [
+        "2024-08-01",
+        2
+       ],
+       [
+        "2024-12-01",
+        1
+       ],
+       [
+        "2025-02-01",
+        1
+       ],
+       [
+        "2025-08-01",
+        2
+       ]
+      ],
+      "types": [
+       "date",
+       "int"
       ]
      }
     }
@@ -488,6 +1551,581 @@
     }
    ]
   },
+  "a_window_and_a_limit_for_each_group": {
+   "digest": "9b45bf5281005647",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "n"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1
+       ],
+       [
+        "The Morning Star",
+        6
+       ],
+       [
+        "Kafka on the Shore",
+        3
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_window_by_a_function": {
+   "digest": "8ef439f337960aea",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "in_year"
+      ],
+      "rows": [
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        3
+       ],
+       [
+        3,
+        3
+       ],
+       [
+        4,
+        3
+       ],
+       [
+        5,
+        1
+       ],
+       [
+        6,
+        2
+       ],
+       [
+        7,
+        2
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_window_in_a_query_used_as_a_table": {
+   "digest": "749072fc661a45d1",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove"
+       ],
+       [
+        "Kafka on the Shore"
+       ],
+       [
+        "The Morning Star"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "a_window_of_joined_rows": {
+   "digest": "abafac5e84b5bbf6",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "books.title",
+       "time"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1
+       ],
+       [
+        "Lonesome Dove",
+        2
+       ],
+       [
+        "The Morning Star",
+        1
+       ],
+       [
+        "Kafka on the Shore",
+        1
+       ],
+       [
+        "Norwegian Wood",
+        2
+       ],
+       [
+        "The Last Picture Show",
+        3
+       ],
+       [
+        "After Dark",
+        3
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_window_over_no_rows": {
+   "digest": "da9a8d8391f4685c",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "n",
+       "of"
+      ],
+      "rows": [],
+      "types": [
+       "text",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_window_reads_a_name": {
+   "digest": "ab5d0185b48cc8b9",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "half",
+       "place",
+       "halves"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "421.5000000000000000",
+        1,
+        "1424.0000000000000000"
+       ],
+       [
+        "Kafka on the Shore",
+        "233.5000000000000000",
+        3,
+        "1424.0000000000000000"
+       ],
+       [
+        "The Morning Star",
+        "333.0000000000000000",
+        2,
+        "1424.0000000000000000"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "a_window_reads_the_rows_that_where_leaves": {
+   "digest": "72c54a1ce7d792f4",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "n"
+      ],
+      "rows": [
+       [
+        "The Last Picture Show",
+        1
+       ],
+       [
+        "Kafka on the Shore",
+        2
+       ],
+       [
+        "Norwegian Wood",
+        3
+       ],
+       [
+        "After Dark",
+        4
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_window_runs_before_limit": {
+   "digest": "7143142fded4c51c",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "of"
+      ],
+      "rows": [
+       [
+        "The Last Picture Show",
+        6
+       ],
+       [
+        "Kafka on the Shore",
+        6
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_window_with_the_name_of_a_column": {
+   "digest": "8a01d559ab4971c0",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "title"
+      ],
+      "rows": [
+       [
+        1,
+        null
+       ],
+       [
+        2,
+        "Lonesome Dove"
+       ],
+       [
+        3,
+        "The Last Picture Show"
+       ],
+       [
+        4,
+        "Kafka on the Shore"
+       ],
+       [
+        5,
+        "Norwegian Wood"
+       ],
+       [
+        6,
+        "After Dark"
+       ]
+      ],
+      "types": [
+       "int",
+       "text"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "pages"
+      ],
+      "rows": [
+       [
+        2,
+        1
+       ],
+       [
+        4,
+        2
+       ],
+       [
+        5,
+        3
+       ],
+       [
+        3,
+        4
+       ],
+       [
+        6,
+        5
+       ],
+       [
+        1,
+        6
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_year_for_each_person": {
+   "digest": "6cb97831e55c8c22",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "user_id",
+       "y",
+       "books"
+      ],
+      "rows": [
+       [
+        1,
+        2025,
+        2
+       ],
+       [
+        2,
+        2025,
+        1
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "a_year_named_like_a_column": {
+   "digest": "5b33ad0992b707d7",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "user_id",
+       "books"
+      ],
+      "rows": [
+       [
+        2024,
+        3
+       ],
+       [
+        2025,
+        3
+       ],
+       [
+        null,
+        2
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "add_to_a_column": {
+   "digest": "71e8cc86d734d4bb",
+   "outcomes": [
+    {
+     "number": 1
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "title",
+       "year",
+       "pages",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        "Lonesome Dove",
+        1985,
+        844,
+        "4.85"
+       ],
+       [
+        2,
+        "The Last Picture Show",
+        1966,
+        280,
+        "3.5"
+       ],
+       [
+        3,
+        "Kafka on the Shore",
+        2002,
+        467,
+        "4.5"
+       ],
+       [
+        4,
+        "The Morning Star",
+        2020,
+        666,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "text",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    },
+    {
+     "number": 4
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "title",
+       "year",
+       "pages",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        "Lonesome Dove",
+        1985,
+        844,
+        "4.60"
+       ],
+       [
+        2,
+        "The Last Picture Show",
+        1966,
+        280,
+        "3.25"
+       ],
+       [
+        3,
+        "Kafka on the Shore",
+        2002,
+        467,
+        "4.25"
+       ],
+       [
+        4,
+        "The Morning Star",
+        2020,
+        666,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "text",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "add_up_the_rows_a_limit_left": {
+   "digest": "690f58d98f92d3d7",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "pages"
+      ],
+      "rows": [
+       [
+        "1509"
+       ]
+      ],
+      "types": [
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "an_answer_too_large_for_its_type_is_refused": {
+   "digest": "a1eb816291915a5d",
+   "outcomes": [
+    {
+     "refused": "bad_value"
+    },
+    {
+     "refused": "bad_value"
+    }
+   ]
+  },
+  "an_average_of_the_latest_rows": {
+   "digest": "104574b8a09222c6",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "pages"
+      ],
+      "rows": [
+       [
+        "655.0000000000000000"
+       ]
+      ],
+      "types": [
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
   "an_empty_not_in_keeps_null_rows": {
    "digest": "235c1a75f173998f",
    "outcomes": [
@@ -587,6 +2225,59 @@
     }
    ]
   },
+  "an_int_and_a_decimal_make_a_decimal": {
+   "digest": "9107469b046efa45",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "twice",
+       "score",
+       "left",
+       "half"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "9.70",
+        "4088.55",
+        "0.15",
+        "9.7000000000000000"
+       ],
+       [
+        "The Last Picture Show",
+        "7.0",
+        "980.0",
+        "1.5",
+        "7.0000000000000000"
+       ],
+       [
+        "Kafka on the Shore",
+        "9.0",
+        "2101.5",
+        "0.5",
+        "9.0000000000000000"
+       ],
+       [
+        "The Morning Star",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "decimal",
+       "decimal",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
   "an_int_compares_with_a_decimal": {
    "digest": "9e2201c589c489e2",
    "outcomes": [
@@ -643,6 +2334,53 @@
     }
    ]
   },
+  "an_int_divided_by_an_int_keeps_its_fraction": {
+   "digest": "eb3545edcd1444b9",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "half",
+       "third",
+       "pages_a_year"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "421.5000000000000000",
+        "281.0000000000000000",
+        "0.42468513853904282116"
+       ],
+       [
+        "The Last Picture Show",
+        "140.0000000000000000",
+        "93.3333333333333333",
+        "0.14242115971515768057"
+       ],
+       [
+        "Kafka on the Shore",
+        "233.5000000000000000",
+        "155.6666666666666667",
+        "0.23326673326673326673"
+       ],
+       [
+        "The Morning Star",
+        "333.0000000000000000",
+        "222.0000000000000000",
+        "0.32970297029702970297"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "decimal",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
   "an_int_joined_to_a_decimal": {
    "digest": "0f230ca959b486da",
    "outcomes": [
@@ -654,6 +2392,592 @@
       "rows": [
        [
         "Catch-22"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "an_update_of_a_key_from_itself": {
+   "digest": "1fe284283bece3c2",
+   "outcomes": [
+    {
+     "number": 4
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "book_id",
+       "wanted_id",
+       "lent_at",
+       "returned_at"
+      ],
+      "rows": [
+       [
+        101,
+        1,
+        2,
+        "2026-08-05",
+        "2026-08-29"
+       ],
+       [
+        102,
+        3,
+        1,
+        "2026-09-10",
+        "2026-09-25"
+       ],
+       [
+        103,
+        3,
+        9,
+        "2026-11-28",
+        null
+       ],
+       [
+        104,
+        4,
+        4,
+        "2024-02-28",
+        "2024-03-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date",
+       "date"
+      ]
+     }
+    },
+    {
+     "refused": "duplicate_key"
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "book_id",
+       "wanted_id",
+       "lent_at",
+       "returned_at"
+      ],
+      "rows": [
+       [
+        101,
+        1,
+        2,
+        "2026-08-05",
+        "2026-08-29"
+       ],
+       [
+        102,
+        3,
+        1,
+        "2026-09-10",
+        "2026-09-25"
+       ],
+       [
+        103,
+        3,
+        9,
+        "2026-11-28",
+        null
+       ],
+       [
+        104,
+        4,
+        4,
+        "2024-02-28",
+        "2024-03-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date",
+       "date"
+      ]
+     }
+    }
+   ]
+  },
+  "an_update_reads_the_row_as_it_was": {
+   "digest": "3000fbc380a03f44",
+   "outcomes": [
+    {
+     "number": 4
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "title",
+       "year",
+       "pages",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        "Lonesome Dove",
+        843,
+        1985,
+        "4.85"
+       ],
+       [
+        2,
+        "The Last Picture Show",
+        280,
+        1966,
+        "3.5"
+       ],
+       [
+        3,
+        "Kafka on the Shore",
+        467,
+        2002,
+        "4.5"
+       ],
+       [
+        4,
+        "The Morning Star",
+        666,
+        2020,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "text",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "an_update_that_gives_null_where_none_is_allowed": {
+   "digest": "6c9dee22780c0878",
+   "outcomes": [
+    {
+     "refused": "null_not_allowed"
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "book_id",
+       "wanted_id",
+       "lent_at",
+       "returned_at"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        2,
+        "2026-08-05",
+        "2026-08-29"
+       ],
+       [
+        2,
+        3,
+        1,
+        "2026-09-10",
+        "2026-09-25"
+       ],
+       [
+        3,
+        3,
+        9,
+        "2026-11-28",
+        null
+       ],
+       [
+        4,
+        4,
+        4,
+        "2024-02-28",
+        "2024-03-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date",
+       "date"
+      ]
+     }
+    }
+   ]
+  },
+  "an_update_that_points_at_no_row": {
+   "digest": "d439915f050e3a75",
+   "outcomes": [
+    {
+     "refused": "foreign_key"
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "book_id",
+       "wanted_id",
+       "lent_at",
+       "returned_at"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        2,
+        "2026-08-05",
+        "2026-08-29"
+       ],
+       [
+        2,
+        3,
+        1,
+        "2026-09-10",
+        "2026-09-25"
+       ],
+       [
+        3,
+        3,
+        9,
+        "2026-11-28",
+        null
+       ],
+       [
+        4,
+        4,
+        4,
+        "2024-02-28",
+        "2024-03-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date",
+       "date"
+      ]
+     }
+    },
+    {
+     "number": 3
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "book_id",
+       "wanted_id",
+       "lent_at",
+       "returned_at"
+      ],
+      "rows": [
+       [
+        1,
+        2,
+        2,
+        "2026-08-05",
+        "2026-08-29"
+       ],
+       [
+        2,
+        1,
+        1,
+        "2026-09-10",
+        "2026-09-25"
+       ],
+       [
+        3,
+        3,
+        9,
+        "2026-11-28",
+        null
+       ],
+       [
+        4,
+        4,
+        4,
+        "2024-02-28",
+        "2024-03-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date",
+       "date"
+      ]
+     }
+    }
+   ]
+  },
+  "an_update_that_shifts_a_key_by_one": {
+   "digest": "aee0e63d390ffc4a",
+   "outcomes": [
+    {
+     "refused": "duplicate_key"
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "book_id",
+       "wanted_id",
+       "lent_at",
+       "returned_at"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        2,
+        "2026-08-05",
+        "2026-08-29"
+       ],
+       [
+        2,
+        3,
+        1,
+        "2026-09-10",
+        "2026-09-25"
+       ],
+       [
+        3,
+        3,
+        9,
+        "2026-11-28",
+        null
+       ],
+       [
+        4,
+        4,
+        4,
+        "2024-02-28",
+        "2024-03-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date",
+       "date"
+      ]
+     }
+    }
+   ]
+  },
+  "arithmetic_between_totals": {
+   "digest": "14a92170f8f4115f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "old",
+       "each",
+       "doubled"
+      ],
+      "rows": [
+       [
+        6,
+        "666.0000000000000000",
+        12
+       ],
+       [
+        24,
+        "467.0000000000000000",
+        48
+       ],
+       [
+        41,
+        "843.0000000000000000",
+        82
+       ]
+      ],
+      "types": [
+       "int",
+       "decimal",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "arithmetic_inside_arithmetic": {
+   "digest": "6bf11ba78113133c",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "a",
+       "b",
+       "c",
+       "d"
+      ],
+      "rows": [
+       [
+        1,
+        1688,
+        845,
+        -1142,
+        "422.0000000000000000"
+       ],
+       [
+        2,
+        562,
+        284,
+        -1687,
+        "93.6666666666666667"
+       ],
+       [
+        3,
+        936,
+        473,
+        -1537,
+        "117.0000000000000000"
+       ],
+       [
+        4,
+        1334,
+        674,
+        -1357,
+        "133.4000000000000000"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "arithmetic_with_a_window": {
+   "digest": "82ab09678b01e24a",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "days"
+      ],
+      "rows": [
+       [
+        1,
+        null
+       ],
+       [
+        2,
+        664
+       ],
+       [
+        3,
+        53
+       ],
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        352
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "part"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "75.0667853962600178"
+       ],
+       [
+        "The Last Picture Show",
+        "24.9332146037399822"
+       ],
+       [
+        "Kafka on the Shore",
+        "44.0982058545797923"
+       ],
+       [
+        "Norwegian Wood",
+        "27.9508970727101039"
+       ],
+       [
+        "After Dark",
+        "27.9508970727101039"
+       ],
+       [
+        "The Morning Star",
+        "100.0000000000000000"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "arithmetic_with_null_is_null": {
+   "digest": "4105d15d3209bfac",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "more"
+      ],
+      "rows": [
+       [
+        "The Morning Star",
+        null
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "The Morning Star"
        ]
       ],
       "types": [
@@ -707,6 +3031,37 @@
        "decimal",
        "decimal",
        "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "books_finished_each_year": {
+   "digest": "dbff204ab6514a98",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "y",
+       "books"
+      ],
+      "rows": [
+       [
+        2024,
+        3
+       ],
+       [
+        2025,
+        3
+       ],
+       [
+        null,
+        2
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
       ]
      }
     }
@@ -980,6 +3335,56 @@
     }
    ]
   },
+  "compare_a_column_with_a_function": {
+   "digest": "9bee25b6bcfeeb8f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "books.title",
+       "reads.finished_at"
+      ],
+      "rows": [
+       [
+        "The City and Its Uncertain Walls",
+        "2024-12-30"
+       ]
+      ],
+      "types": [
+       "text",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "reads.id"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        3
+       ],
+       [
+        6
+       ],
+       [
+        7
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "contains_skips_a_null": {
    "digest": "7995086c1b3b54d4",
    "outcomes": [
@@ -1178,6 +3583,23 @@
     }
    ]
   },
+  "count_the_rows_at_that_point": {
+   "digest": "f194305ad84eb88d",
+   "outcomes": [
+    {
+     "number": 3
+    },
+    {
+     "number": 2
+    },
+    {
+     "number": 7
+    },
+    {
+     "number": 3
+    }
+   ]
+  },
   "date_filters_and_sorts": {
    "digest": "54f96a08b5adf355",
    "outcomes": [
@@ -1370,6 +3792,59 @@
       ],
       "types": [
        "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "decimals_keep_every_digit": {
+   "digest": "8b2d510b64e46f86",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "plus",
+       "minus",
+       "times",
+       "by"
+      ],
+      "rows": [
+       [
+        1,
+        "0.3",
+        "-0.1",
+        "0.02",
+        "0.50000000000000000000"
+       ],
+       [
+        2,
+        "12345678901234567880.246913579",
+        "12345678901234567899.999999999",
+        "-121932631124828532112.48285321112635269",
+        "-1249999988734374999.015820312"
+       ],
+       [
+        3,
+        "2",
+        "-4",
+        "-3",
+        "-0.33333333333333333333"
+       ],
+       [
+        4,
+        "1.00000003",
+        "0.99999997",
+        "3E-8",
+        "33333333.333333333333"
+       ]
+      ],
+      "types": [
+       "int",
+       "decimal",
+       "decimal",
+       "decimal",
        "decimal"
       ]
      }
@@ -1735,6 +4210,25 @@
     }
    ]
   },
+  "division_by_zero_in_a_float": {
+   "digest": "73767847dc280848",
+   "outcomes": [
+    {
+     "refused": "bad_value"
+    }
+   ]
+  },
+  "division_by_zero_is_refused": {
+   "digest": "c4a0f4d7e593122b",
+   "outcomes": [
+    {
+     "refused": "bad_value"
+    },
+    {
+     "refused": "bad_value"
+    }
+   ]
+  },
   "equals_null_is_refused": {
    "digest": "0859d379e4be530c",
    "outcomes": [
@@ -1827,6 +4321,325 @@
        "text",
        "date",
        "date"
+      ]
+     }
+    }
+   ]
+  },
+  "filter_by_a_function": {
+   "digest": "852d17c607f21de7",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "2025-08-02"
+       ],
+       [
+        3,
+        1,
+        3,
+        "2025-02-26"
+       ],
+       [
+        7,
+        2,
+        2,
+        "2025-08-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        2,
+        1,
+        2,
+        "2024-08-10"
+       ],
+       [
+        4,
+        1,
+        3,
+        "2024-12-30"
+       ],
+       [
+        6,
+        2,
+        1,
+        "2024-08-31"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        2,
+        1,
+        2,
+        "2024-08-10"
+       ],
+       [
+        4,
+        1,
+        3,
+        "2024-12-30"
+       ],
+       [
+        5,
+        1,
+        2,
+        null
+       ],
+       [
+        6,
+        2,
+        1,
+        "2024-08-31"
+       ],
+       [
+        8,
+        2,
+        2,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        5,
+        1,
+        2,
+        null
+       ],
+       [
+        8,
+        2,
+        2,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        3,
+        1,
+        3,
+        "2025-02-26"
+       ],
+       [
+        4,
+        1,
+        3,
+        "2024-12-30"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "2025-08-02"
+       ],
+       [
+        2,
+        1,
+        2,
+        "2024-08-10"
+       ],
+       [
+        6,
+        2,
+        1,
+        "2024-08-31"
+       ],
+       [
+        7,
+        2,
+        2,
+        "2025-08-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        2,
+        1,
+        2,
+        "2024-08-10"
+       ],
+       [
+        3,
+        1,
+        3,
+        "2025-02-26"
+       ],
+       [
+        6,
+        2,
+        1,
+        "2024-08-31"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    }
+   ]
+  },
+  "filter_by_arithmetic": {
+   "digest": "ef4f73d865a23956",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        2
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        1
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove"
+       ],
+       [
+        "The Last Picture Show"
+       ]
+      ],
+      "types": [
+       "text"
       ]
      }
     }
@@ -1950,6 +4763,52 @@
       ],
       "types": [
        "int",
+       "float"
+      ]
+     }
+    }
+   ]
+  },
+  "floats_with_floats": {
+   "digest": "80ea1d8908062c2f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "plus",
+       "minus",
+       "times",
+       "by"
+      ],
+      "rows": [
+       [
+        1,
+        0.30000000000000004,
+        -0.1,
+        0.05,
+        0.5
+       ],
+       [
+        2,
+        1e+300,
+        1e+300,
+        5e+299,
+        3.3333333333333335e+299
+       ],
+       [
+        3,
+        -1.75,
+        -3.25,
+        -1.25,
+        -3.3333333333333335
+       ]
+      ],
+      "types": [
+       "int",
+       "float",
+       "float",
+       "float",
        "float"
       ]
      }
@@ -2130,6 +4989,41 @@
     }
    ]
   },
+  "group_by_arithmetic": {
+   "digest": "b7d218797fa29556",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "days",
+       "n"
+      ],
+      "rows": [
+       [
+        2,
+        1
+       ],
+       [
+        15,
+        1
+       ],
+       [
+        24,
+        1
+       ],
+       [
+        null,
+        1
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "group_by_distinct_keys_only": {
    "digest": "6bc4ca763d420f7e",
    "outcomes": [
@@ -2295,6 +5189,37 @@
        "int",
        "int",
        "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "group_the_groups": {
+   "digest": "d046c8b910b02cbe",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "books",
+       "authors"
+      ],
+      "rows": [
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        1
+       ],
+       [
+        3,
+        1
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
       ]
      }
     }
@@ -3640,46 +6565,111 @@
    ]
   },
   "join_drops_a_row_with_no_match": {
-   "digest": "0e956411e8164e72",
+   "digest": "935626ce68091249",
    "outcomes": [
     {
      "rows": {
       "columns": [
        "books.id",
        "books.title",
-       "books.author_id",
-       "authors.id",
-       "authors.name"
+       "authors.name",
+       "author"
       ],
       "rows": [
        [
         1,
         "Emma",
-        1,
-        1,
-        "Jane Austen"
+        "Jane Austen",
+        1
        ],
        [
         2,
         "Dune",
-        2,
-        2,
-        "Frank Herbert"
+        "Frank Herbert",
+        2
        ],
        [
         3,
         "Persuasion",
-        1,
-        1,
-        "Jane Austen"
+        "Jane Austen",
+        1
        ]
       ],
       "types": [
        "int",
        "text",
-       "int",
-       "int",
-       "text"
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "join_groups_to_a_table": {
+   "digest": "2da759273e1c0628",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "times"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        2
+       ],
+       [
+        "The Last Picture Show",
+        1
+       ],
+       [
+        "Kafka on the Shore",
+        1
+       ],
+       [
+        "Norwegian Wood",
+        1
+       ],
+       [
+        "After Dark",
+        1
+       ],
+       [
+        "The Morning Star",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "join_the_rows_a_limit_leaves": {
+   "digest": "a1fdd47d149788aa",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        "Norwegian Wood",
+        "2024-08-10"
+       ],
+       [
+        "Kafka on the Shore",
+        "2023-08-24"
+       ]
+      ],
+      "types": [
+       "text",
+       "date"
       ]
      }
     }
@@ -3734,6 +6724,485 @@
       ],
       "types": [
        "text"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_an_authors_longest_only_if_it_is_short": {
+   "digest": "eaf3d1901bb733cf",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore"
+       ],
+       [
+        "The Morning Star"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_any_of": {
+   "digest": "0da13d10971eeba8",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "place"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1
+       ],
+       [
+        "After Dark",
+        4
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_by_a_name_that_is_also_a_column": {
+   "digest": "9c253f0885082b63",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "pages"
+      ],
+      "rows": [
+       [
+        1,
+        1
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_by_a_query": {
+   "digest": "77ff17d844e06aff",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove"
+       ],
+       [
+        "The Morning Star"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_by_the_row_before": {
+   "digest": "f5c2cbff58e4e6d1",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "before"
+      ],
+      "rows": [
+       [
+        2,
+        843
+       ],
+       [
+        4,
+        467
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "before"
+      ],
+      "rows": [
+       [
+        3,
+        280
+       ],
+       [
+        4,
+        467
+       ],
+       [
+        5,
+        296
+       ],
+       [
+        6,
+        296
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "before"
+      ],
+      "rows": [
+       [
+        1,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_joined_rows": {
+   "digest": "9c8a9e31f5461b8e",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "books.title",
+       "time"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        2
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_runs_after_a_total_and_where_before_it": {
+   "digest": "7f229ea3cc705aa4",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "part"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "0.29599719101123595506"
+       ],
+       [
+        "Kafka on the Shore",
+        "0.16397471910112359551"
+       ],
+       [
+        "The Morning Star",
+        "0.23384831460674157303"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "part"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "0.42661943319838056680"
+       ],
+       [
+        "Kafka on the Shore",
+        "0.23633603238866396761"
+       ],
+       [
+        "The Morning Star",
+        "0.33704453441295546559"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_runs_before_limit": {
+   "digest": "81f590aacf9ca7e8",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "place"
+      ],
+      "rows": [
+       [
+        "The Last Picture Show",
+        2
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "place"
+      ],
+      "rows": [
+       [
+        "The Morning Star",
+        2
+       ],
+       [
+        "Kafka on the Shore",
+        3
+       ],
+       [
+        "The Last Picture Show",
+        6
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_some_groups": {
+   "digest": "705b27828d1346ce",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "author",
+       "place"
+      ],
+      "rows": [
+       [
+        "Haruki Murakami",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "author",
+       "of"
+      ],
+      "rows": [
+       [
+        "Haruki Murakami",
+        3
+       ],
+       [
+        "Larry McMurtry",
+        3
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_the_books_longer_than_their_authors_average": {
+   "digest": "e64087049b345af2",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove"
+       ],
+       [
+        "Kafka on the Shore"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "average"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "561.5000000000000000"
+       ],
+       [
+        "Kafka on the Shore",
+        "353.0000000000000000"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "average"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "561.5000000000000000"
+       ],
+       [
+        "Kafka on the Shore",
+        "353.0000000000000000"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_the_first_of_each_author": {
+   "digest": "e6241acd792b947d",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "author",
+       "place"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore",
+        "Haruki Murakami",
+        1
+       ],
+       [
+        "Lonesome Dove",
+        "Larry McMurtry",
+        1
+       ],
+       [
+        "The Morning Star",
+        "Karl Ove Knausg\u00e5rd",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "keep_the_first_of_each_group": {
+   "digest": "a1ce0a09244e4181",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "place"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1
+       ],
+       [
+        "Kafka on the Shore",
+        1
+       ],
+       [
+        "The Morning Star",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
       ]
      }
     }
@@ -4730,6 +8199,211 @@
     }
    ]
   },
+  "limit_per_across_a_join": {
+   "digest": "de543fd7a7a32606",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "books.author",
+       "books.title",
+       "reads.finished_at"
+      ],
+      "rows": [
+       [
+        "McMurtry",
+        "Lonesome Dove",
+        "2025-08-02"
+       ],
+       [
+        "Murakami",
+        "Kafka",
+        "2025-08-01"
+       ],
+       [
+        "Ishiguro",
+        "The Unconsoled",
+        "2024-09-28"
+       ]
+      ],
+      "types": [
+       "text",
+       "text",
+       "date"
+      ]
+     }
+    }
+   ]
+  },
+  "limit_per_of_groups": {
+   "digest": "f083102130eea115",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "books.author",
+       "books.title",
+       "times"
+      ],
+      "rows": [
+       [
+        "Murakami",
+        "Kafka",
+        3
+       ],
+       [
+        "Ishiguro",
+        "Never Let Me Go",
+        1
+       ],
+       [
+        "McMurtry",
+        "Lonesome Dove",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "limit_per_puts_nulls_together": {
+   "digest": "a3a39cacf955322f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        3
+       ],
+       [
+        4
+       ],
+       [
+        5
+       ],
+       [
+        6
+       ],
+       [
+        7
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "limit_per_then_limit_and_offset": {
+   "digest": "a358f8802d2793a8",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "book_id"
+      ],
+      "rows": [
+       [
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "limit_per_two_columns": {
+   "digest": "a34d19eff6cb4848",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id"
+      ],
+      "rows": [
+       [
+        8,
+        2,
+        2
+       ],
+       [
+        6,
+        2,
+        6
+       ],
+       [
+        5,
+        1,
+        5
+       ],
+       [
+        4,
+        1,
+        4
+       ],
+       [
+        3,
+        1,
+        3
+       ],
+       [
+        2,
+        1,
+        2
+       ],
+       [
+        1,
+        1,
+        1
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "limit_zero_per": {
+   "digest": "b80d5064ce842757",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [],
+      "types": [
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "longer_than_the_authors_own_average": {
    "digest": "9d4180fba47c3678",
    "outcomes": [
@@ -4748,6 +8422,37 @@
       ],
       "types": [
        "text"
+      ]
+     }
+    }
+   ]
+  },
+  "median_of_each_author": {
+   "digest": "68c738f6451119c2",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "author",
+       "typical",
+       "books"
+      ],
+      "rows": [
+       [
+        "McMurtry",
+        "843",
+        1
+       ],
+       [
+        "Murakami",
+        "537",
+        2
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "int"
       ]
      }
     }
@@ -4784,6 +8489,97 @@
        "text",
        "date",
        "date"
+      ]
+     }
+    }
+   ]
+  },
+  "name_a_column": {
+   "digest": "6c4cafce15c4a953",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "book"
+      ],
+      "rows": [
+       [
+        3,
+        "Kafka on the Shore"
+       ],
+       [
+        1,
+        "Lonesome Dove"
+       ],
+       [
+        2,
+        "The Last Picture Show"
+       ],
+       [
+        4,
+        "The Morning Star"
+       ]
+      ],
+      "types": [
+       "int",
+       "text"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "id"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1
+       ],
+       [
+        "Kafka on the Shore",
+        2
+       ],
+       [
+        "Kafka on the Shore",
+        3
+       ],
+       [
+        "The Morning Star",
+        4
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "n"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore",
+        2
+       ],
+       [
+        "Lonesome Dove",
+        1
+       ],
+       [
+        "The Morning Star",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
       ]
      }
     }
@@ -5003,14 +8799,79 @@
     }
    ]
   },
+  "null_is_one_group_and_one_place": {
+   "digest": "352f847ef5f6522d",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "n",
+       "place",
+       "first"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        7
+       ],
+       [
+        2,
+        2,
+        2,
+        6
+       ],
+       [
+        3,
+        1,
+        3,
+        4
+       ],
+       [
+        4,
+        2,
+        3,
+        4
+       ],
+       [
+        5,
+        1,
+        5,
+        3
+       ],
+       [
+        6,
+        2,
+        6,
+        1
+       ],
+       [
+        7,
+        3,
+        6,
+        1
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "null_join_columns_match_nothing": {
-   "digest": "03f32715c898363b",
+   "digest": "222607ebfb70ebd5",
    "outcomes": [
     {
      "rows": {
       "columns": [
        "shelves.id",
-       "boxes.id"
+       "box"
       ],
       "rows": [
        [
@@ -5032,7 +8893,7 @@
      "rows": {
       "columns": [
        "shelves.id",
-       "boxes.id"
+       "box"
       ],
       "rows": [
        [
@@ -5080,7 +8941,7 @@
      "rows": {
       "columns": [
        "shelves.id",
-       "boxes.id"
+       "box"
       ],
       "rows": [
        [
@@ -5284,6 +9145,100 @@
       "types": [
        "text",
        "date"
+      ]
+     }
+    }
+   ]
+  },
+  "number_every_row": {
+   "digest": "cd1705828364195e",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "n"
+      ],
+      "rows": [
+       [
+        "After Dark",
+        1
+       ],
+       [
+        "Kafka on the Shore",
+        2
+       ],
+       [
+        "Lonesome Dove",
+        3
+       ],
+       [
+        "Norwegian Wood",
+        4
+       ],
+       [
+        "The Last Picture Show",
+        5
+       ],
+       [
+        "The Morning Star",
+        6
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "number_the_rows_of_each_group": {
+   "digest": "fc923a628bfc9cdb",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "author",
+       "n"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "Larry McMurtry",
+        1
+       ],
+       [
+        "The Last Picture Show",
+        "Larry McMurtry",
+        2
+       ],
+       [
+        "Kafka on the Shore",
+        "Haruki Murakami",
+        1
+       ],
+       [
+        "Norwegian Wood",
+        "Haruki Murakami",
+        2
+       ],
+       [
+        "After Dark",
+        "Haruki Murakami",
+        3
+       ],
+       [
+        "The Morning Star",
+        "Karl Ove Knausg\u00e5rd",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "text",
+       "int"
       ]
      }
     }
@@ -5621,6 +9576,37 @@
     }
    ]
   },
+  "order_by_after_limit_sorts_the_rows_left": {
+   "digest": "5e0ebffbcd10a9df",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "pages"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore",
+        467
+       ],
+       [
+        "Lonesome Dove",
+        843
+       ],
+       [
+        "The Morning Star",
+        666
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "order_by_text": {
    "digest": "236efa3bd27405a5",
    "outcomes": [
@@ -5800,7 +9786,7 @@
    ]
   },
   "outer_joins_to_a_query": {
-   "digest": "0895831508b85303",
+   "digest": "c26d4c19da408914",
    "outcomes": [
     {
      "rows": {
@@ -5832,7 +9818,7 @@
      "rows": {
       "columns": [
        "early.id",
-       "late.id"
+       "late"
       ],
       "rows": [
        [
@@ -5857,6 +9843,449 @@
        ]
       ],
       "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "percentile_keeps_every_digit": {
+   "digest": "3f2b509c61abd1e5",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "price"
+      ],
+      "rows": [
+       [
+        "1.23456789012346E+19"
+       ]
+      ],
+      "types": [
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "percentile_skips_null": {
+   "digest": "8ead0f03e527d64b",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "price",
+       "weight"
+      ],
+      "rows": [
+       [
+        "10.1",
+        2.0
+       ]
+      ],
+      "types": [
+       "decimal",
+       "float"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "price"
+      ],
+      "rows": [
+       [
+        null
+       ]
+      ],
+      "types": [
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "percentiles_from_smallest_to_largest": {
+   "digest": "f83b67a3ced34bf8",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "least",
+       "low",
+       "high",
+       "most"
+      ],
+      "rows": [
+       [
+        "288",
+        "302.5",
+        "725",
+        "843"
+       ]
+      ],
+      "types": [
+       "decimal",
+       "decimal",
+       "decimal",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "rank_the_groups": {
+   "digest": "66b160e504a6889e",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "author",
+       "place",
+       "of_all"
+      ],
+      "rows": [
+       [
+        "Haruki Murakami",
+        1,
+        "0.37183988764044943820"
+       ],
+       [
+        "Karl Ove Knausg\u00e5rd",
+        3,
+        "0.23384831460674157303"
+       ],
+       [
+        "Larry McMurtry",
+        2,
+        "0.39431179775280898876"
+       ]
+      ],
+      "types": [
+       "text",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "rank_the_rows_that_a_limit_leaves": {
+   "digest": "88cd3873323e9ff1",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "place"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1
+       ],
+       [
+        "The Last Picture Show",
+        3
+       ],
+       [
+        "Kafka on the Shore",
+        2
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "rank_the_rows_that_a_where_leaves": {
+   "digest": "455d160f49044451",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "author",
+       "place"
+      ],
+      "rows": [
+       [
+        3,
+        "Haruki Murakami",
+        3
+       ],
+       [
+        4,
+        "Haruki Murakami",
+        4
+       ],
+       [
+        5,
+        "Haruki Murakami",
+        5
+       ]
+      ],
+      "types": [
+       "int",
+       "text",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "author",
+       "place"
+      ],
+      "rows": [
+       [
+        3,
+        "Haruki Murakami",
+        1
+       ],
+       [
+        4,
+        "Haruki Murakami",
+        2
+       ],
+       [
+        5,
+        "Haruki Murakami",
+        3
+       ]
+      ],
+      "types": [
+       "int",
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "select_a_function_beside_a_column": {
+   "digest": "28ef36af62d2037b",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "y",
+       "m"
+      ],
+      "rows": [
+       [
+        1,
+        2025,
+        8
+       ],
+       [
+        2,
+        2024,
+        8
+       ],
+       [
+        3,
+        2025,
+        2
+       ],
+       [
+        4,
+        2024,
+        12
+       ],
+       [
+        5,
+        null,
+        null
+       ],
+       [
+        6,
+        2024,
+        8
+       ],
+       [
+        7,
+        2025,
+        8
+       ],
+       [
+        8,
+        null,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "select_reads_a_name_given_later": {
+   "digest": "d408bb87f1e2f081",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "longer_by",
+       "average"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "281.5000000000000000",
+        "561.5000000000000000"
+       ],
+       [
+        "The Last Picture Show",
+        "-281.5000000000000000",
+        "561.5000000000000000"
+       ],
+       [
+        "Kafka on the Shore",
+        "114.0000000000000000",
+        "353.0000000000000000"
+       ],
+       [
+        "Norwegian Wood",
+        "-57.0000000000000000",
+        "353.0000000000000000"
+       ],
+       [
+        "After Dark",
+        "-57.0000000000000000",
+        "353.0000000000000000"
+       ],
+       [
+        "The Morning Star",
+        "0E-16",
+        "666.0000000000000000"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "select_reads_a_name_it_gives": {
+   "digest": "4bab8c4f6f3acd8f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "average",
+       "longer_by"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "561.5000000000000000",
+        "281.5000000000000000"
+       ],
+       [
+        "The Last Picture Show",
+        "561.5000000000000000",
+        "-281.5000000000000000"
+       ],
+       [
+        "Kafka on the Shore",
+        "353.0000000000000000",
+        "114.0000000000000000"
+       ],
+       [
+        "Norwegian Wood",
+        "353.0000000000000000",
+        "-57.0000000000000000"
+       ],
+       [
+        "After Dark",
+        "353.0000000000000000",
+        "-57.0000000000000000"
+       ],
+       [
+        "The Morning Star",
+        "666.0000000000000000",
+        "0E-16"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "select_reads_a_name_through_another": {
+   "digest": "b1d35ecdb6764efb",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "twice",
+       "thrice",
+       "one_more"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1688,
+        2532,
+        844
+       ],
+       [
+        "The Last Picture Show",
+        562,
+        843,
+        281
+       ],
+       [
+        "Kafka on the Shore",
+        936,
+        1404,
+        468
+       ],
+       [
+        "Norwegian Wood",
+        594,
+        891,
+        297
+       ],
+       [
+        "After Dark",
+        594,
+        891,
+        297
+       ],
+       [
+        "The Morning Star",
+        1334,
+        2001,
+        667
+       ]
+      ],
+      "types": [
+       "text",
+       "int",
        "int",
        "int"
       ]
@@ -5923,6 +10352,388 @@
        "int",
        "text",
        "int"
+      ]
+     }
+    }
+   ]
+  },
+  "sort_by_a_function": {
+   "digest": "612cf4a0289561ce",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        5,
+        1,
+        2,
+        null
+       ],
+       [
+        8,
+        2,
+        2,
+        null
+       ],
+       [
+        4,
+        1,
+        3,
+        "2024-12-30"
+       ],
+       [
+        1,
+        1,
+        1,
+        "2025-08-02"
+       ],
+       [
+        2,
+        1,
+        2,
+        "2024-08-10"
+       ],
+       [
+        6,
+        2,
+        1,
+        "2024-08-31"
+       ],
+       [
+        7,
+        2,
+        2,
+        "2025-08-01"
+       ],
+       [
+        3,
+        1,
+        3,
+        "2025-02-26"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "y"
+      ],
+      "rows": [
+       [
+        1,
+        2025
+       ],
+       [
+        3,
+        2025
+       ],
+       [
+        7,
+        2025
+       ],
+       [
+        2,
+        2024
+       ],
+       [
+        4,
+        2024
+       ],
+       [
+        6,
+        2024
+       ],
+       [
+        5,
+        null
+       ],
+       [
+        8,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "y"
+      ],
+      "rows": [
+       [
+        6,
+        2024
+       ],
+       [
+        4,
+        2024
+       ],
+       [
+        2,
+        2024
+       ],
+       [
+        7,
+        2025
+       ],
+       [
+        3,
+        2025
+       ],
+       [
+        1,
+        2025
+       ],
+       [
+        8,
+        null
+       ],
+       [
+        5,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "sort_by_a_name_the_select_gives_and_a_column_has": {
+   "digest": "e15f9b902200595e",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id"
+      ],
+      "rows": [
+       [
+        3,
+        2
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        2,
+        8
+       ],
+       [
+        4,
+        12
+       ],
+       [
+        5,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "sort_by_a_window": {
+   "digest": "922e5e9ff9325ad0",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore"
+       ],
+       [
+        "Norwegian Wood"
+       ],
+       [
+        "After Dark"
+       ],
+       [
+        "Lonesome Dove"
+       ],
+       [
+        "The Last Picture Show"
+       ],
+       [
+        "The Morning Star"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "sort_by_a_window_and_then_filter": {
+   "digest": "3be89bb214a2f90f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "The Last Picture Show"
+       ],
+       [
+        "After Dark"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "sort_by_a_year_that_is_not_selected": {
+   "digest": "2995c71b335c95dc",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "books"
+      ],
+      "rows": [
+       [
+        3
+       ],
+       [
+        3
+       ],
+       [
+        2
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "sort_by_arithmetic": {
+   "digest": "d30916c086c928af",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "The Last Picture Show"
+       ],
+       [
+        "Kafka on the Shore"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "age"
+      ],
+      "rows": [
+       [
+        "The Morning Star",
+        6
+       ],
+       [
+        "Kafka on the Shore",
+        24
+       ],
+       [
+        "Lonesome Dove",
+        41
+       ],
+       [
+        "The Last Picture Show",
+        60
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "sort_by_arithmetic_on_a_name": {
+   "digest": "00938adeb5591999",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "average"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        "561.5000000000000000"
+       ],
+       [
+        "Kafka on the Shore",
+        "353.0000000000000000"
+       ],
+       [
+        "The Morning Star",
+        "666.0000000000000000"
+       ],
+       [
+        "Norwegian Wood",
+        "353.0000000000000000"
+       ],
+       [
+        "After Dark",
+        "353.0000000000000000"
+       ],
+       [
+        "The Last Picture Show",
+        "561.5000000000000000"
+       ]
+      ],
+      "types": [
+       "text",
+       "decimal"
       ]
      }
     }
@@ -6279,6 +11090,41 @@
     }
    ]
   },
+  "swap_the_names_of_two_columns": {
+   "digest": "19107edd20d08c09",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "year",
+       "id"
+      ],
+      "rows": [
+       [
+        4,
+        2020
+       ],
+       [
+        3,
+        2002
+       ],
+       [
+        2,
+        1966
+       ],
+       [
+        1,
+        1985
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
   "text_keeps_hard_characters": {
    "digest": "29143f553d2e1d84",
    "outcomes": [
@@ -6602,6 +11448,537 @@
       ],
       "types": [
        "text"
+      ]
+     }
+    }
+   ]
+  },
+  "the_days_between_two_dates": {
+   "digest": "0716f4a9623a2a46",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "days"
+      ],
+      "rows": [
+       [
+        1,
+        24
+       ],
+       [
+        2,
+        15
+       ],
+       [
+        3,
+        null
+       ],
+       [
+        4,
+        2
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "the_first_day_of_each_unit": {
+   "digest": "ec3d5d88688e8f27",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "day",
+       "y",
+       "q",
+       "m",
+       "w"
+      ],
+      "rows": [
+       [
+        "2025-01-01",
+        "2025-01-01",
+        "2025-01-01",
+        "2025-01-01",
+        "2024-12-30"
+       ],
+       [
+        "2024-12-30",
+        "2024-01-01",
+        "2024-10-01",
+        "2024-12-01",
+        "2024-12-30"
+       ],
+       [
+        "2024-12-29",
+        "2024-01-01",
+        "2024-10-01",
+        "2024-12-01",
+        "2024-12-23"
+       ],
+       [
+        "2024-02-29",
+        "2024-01-01",
+        "2024-01-01",
+        "2024-02-01",
+        "2024-02-26"
+       ],
+       [
+        "0001-01-01",
+        "0001-01-01",
+        "0001-01-01",
+        "0001-01-01",
+        "0001-01-01"
+       ],
+       [
+        "9999-12-31",
+        "9999-01-01",
+        "9999-10-01",
+        "9999-12-01",
+        "9999-12-27"
+       ],
+       [
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "types": [
+       "date",
+       "date",
+       "date",
+       "date",
+       "date"
+      ]
+     }
+    }
+   ]
+  },
+  "the_first_two_of_each": {
+   "digest": "c52f57af547ab834",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        1
+       ],
+       [
+        2
+       ],
+       [
+        6
+       ],
+       [
+        7
+       ]
+      ],
+      "types": [
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "the_last_book_each_person_finished": {
+   "digest": "f3618a96a0e6f41e",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "user_id",
+       "book_id"
+      ],
+      "rows": [
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        2
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "the_last_read_of_each_year": {
+   "digest": "7f1fcb87f12ef471",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        1,
+        "2025-08-02"
+       ],
+       [
+        4,
+        "2024-12-30"
+       ],
+       [
+        5,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "y"
+      ],
+      "rows": [
+       [
+        4,
+        2024
+       ],
+       [
+        6,
+        2024
+       ],
+       [
+        3,
+        2025
+       ],
+       [
+        7,
+        2025
+       ],
+       [
+        5,
+        null
+       ],
+       [
+        8,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "the_median_of_an_even_number": {
+   "digest": "4d804bdeb3f8c956",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "typical"
+      ],
+      "rows": [
+       [
+        "501"
+       ]
+      ],
+      "types": [
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "the_newest_of_each_and_then_the_newest_of_those": {
+   "digest": "8ec5902248ddf80e",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "book_id"
+      ],
+      "rows": [
+       [
+        5,
+        4
+       ],
+       [
+        4,
+        3
+       ],
+       [
+        3,
+        6
+       ]
+      ],
+      "types": [
+       "int",
+       "int"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "shelf"
+      ],
+      "rows": [
+       [
+        2,
+        "A"
+       ],
+       [
+        4,
+        "B"
+       ]
+      ],
+      "types": [
+       "int",
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "the_order_before_a_limit_lasts_until_another": {
+   "digest": "8fa58480c3decaf2",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "The Morning Star"
+       ],
+       [
+        "Kafka on the Shore"
+       ],
+       [
+        "Norwegian Wood"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "the_row_before_and_the_row_after": {
+   "digest": "00148342c9751a4c",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "before",
+       "after",
+       "two_before",
+       "nine_after"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        null,
+        "The Last Picture Show",
+        null,
+        null
+       ],
+       [
+        "The Last Picture Show",
+        "Lonesome Dove",
+        null,
+        null,
+        null
+       ],
+       [
+        "Kafka on the Shore",
+        null,
+        "Norwegian Wood",
+        843,
+        null
+       ],
+       [
+        "Norwegian Wood",
+        "Kafka on the Shore",
+        "After Dark",
+        280,
+        null
+       ],
+       [
+        "After Dark",
+        "Norwegian Wood",
+        null,
+        467,
+        null
+       ],
+       [
+        "The Morning Star",
+        null,
+        null,
+        296,
+        null
+       ]
+      ],
+      "types": [
+       "text",
+       "text",
+       "text",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "total_a_function": {
+   "digest": "eb0b00bf09d93d2d",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "years",
+       "earliest",
+       "last"
+      ],
+      "rows": [
+       [
+        2,
+        2,
+        "2025-01-01"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "user_id",
+       "years",
+       "dated"
+      ],
+      "rows": [
+       [
+        1,
+        2,
+        4
+       ],
+       [
+        2,
+        2,
+        2
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "totals_of_arithmetic": {
+   "digest": "f11476d04c54a26b",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "days",
+       "longest"
+      ],
+      "rows": [
+       [
+        "41",
+        24
+       ]
+      ],
+      "types": [
+       "decimal",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "totals_over_a_window_skip_null": {
+   "digest": "d2d314e406f64f7d",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "finished",
+       "latest"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        "2023-07-02"
+       ],
+       [
+        2,
+        2,
+        "2023-07-02"
+       ],
+       [
+        3,
+        3,
+        "2023-08-24"
+       ],
+       [
+        4,
+        4,
+        "2023-08-24"
+       ],
+       [
+        5,
+        5,
+        "2024-08-10"
+       ],
+       [
+        6,
+        5,
+        "2024-08-10"
+       ],
+       [
+        7,
+        5,
+        "2023-07-02"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "date"
       ]
      }
     }
@@ -7513,6 +12890,655 @@
     }
    ]
   },
+  "upsert_breaks_another_key": {
+   "digest": "0ee3ce3583865ff1",
+   "outcomes": [
+    {
+     "refused": "duplicate_key"
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        "4.75"
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    },
+    {
+     "refused": "duplicate_key"
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        "4.75"
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "upsert_by_two_columns": {
+   "digest": "0c3a1387d921c06d",
+   "outcomes": [
+    {
+     "number": 1
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        "4.75"
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ],
+       [
+        9,
+        2,
+        2,
+        "3.00"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    },
+    {
+     "number": 1
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        "4.75"
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ],
+       [
+        9,
+        2,
+        2,
+        "4.00"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "upsert_can_set_null": {
+   "digest": "4da98f2f7c4b48dd",
+   "outcomes": [
+    {
+     "number": 1
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        null
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "upsert_inserts_a_new_row": {
+   "digest": "30930b76ca491407",
+   "outcomes": [
+    {
+     "number": 1
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        "4.75"
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ],
+       [
+        4,
+        2,
+        2,
+        "4.00"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "upsert_the_key_in_another_order": {
+   "digest": "c47abed9f616ec40",
+   "outcomes": [
+    {
+     "number": 1
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        "1.00"
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "upsert_updates_the_row_that_is_there": {
+   "digest": "b71accef9ededa39",
+   "outcomes": [
+    {
+     "number": 1
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        "4.80"
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "upsert_with_null_in_the_key": {
+   "digest": "f0d0924b7b93819f",
+   "outcomes": [
+    {
+     "number": 1
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "rating"
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        1,
+        "4.95"
+       ],
+       [
+        2,
+        1,
+        2,
+        "4.75"
+       ],
+       [
+        3,
+        2,
+        1,
+        null
+       ],
+       [
+        5,
+        1,
+        null,
+        "4.00"
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "where_after_limit_filters_the_rows_left": {
+   "digest": "13a2bc769c1ea995",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore"
+       ],
+       [
+        "Norwegian Wood"
+       ],
+       [
+        "After Dark"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "where_and_order_by_read_a_column_that_select_left_out": {
+   "digest": "702a768dc4e1eace",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove"
+       ],
+       [
+        "Kafka on the Shore"
+       ],
+       [
+        "Norwegian Wood"
+       ],
+       [
+        "After Dark"
+       ],
+       [
+        "The Morning Star"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "where_before_a_full_join_and_after_it": {
+   "digest": "c873d03da4c889cf",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "title"
+      ],
+      "rows": [
+       [
+        1,
+        "Lonesome Dove"
+       ],
+       [
+        2,
+        "Lonesome Dove"
+       ],
+       [
+        3,
+        "The Morning Star"
+       ],
+       [
+        4,
+        "Kafka on the Shore"
+       ],
+       [
+        5,
+        null
+       ],
+       [
+        6,
+        null
+       ],
+       [
+        7,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "text"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "title"
+      ],
+      "rows": [
+       [
+        1,
+        "Lonesome Dove"
+       ],
+       [
+        2,
+        "Lonesome Dove"
+       ],
+       [
+        3,
+        "The Morning Star"
+       ],
+       [
+        4,
+        "Kafka on the Shore"
+       ]
+      ],
+      "types": [
+       "int",
+       "text"
+      ]
+     }
+    }
+   ]
+  },
+  "where_before_a_left_join": {
+   "digest": "eea5840207cd8f9f",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "id"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove",
+        1
+       ],
+       [
+        "Lonesome Dove",
+        2
+       ],
+       [
+        "Kafka on the Shore",
+        4
+       ],
+       [
+        "The Morning Star",
+        3
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "where_between_group_by_and_aggregate_filters_the_rows": {
+   "digest": "d39c55502c1a8169",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "author",
+       "books"
+      ],
+      "rows": [
+       [
+        "Haruki Murakami",
+        3
+       ],
+       [
+        "Karl Ove Knausg\u00e5rd",
+        1
+       ],
+       [
+        "Larry McMurtry",
+        1
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "where_comes_between_two_limits": {
+   "digest": "84df557ece8f9a04",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore"
+       ],
+       [
+        "Norwegian Wood"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
   "where_equal": {
    "digest": "f41cfea8a6818cc1",
    "outcomes": [
@@ -7612,6 +13638,32 @@
        "text",
        "text",
        "int"
+      ]
+     }
+    }
+   ]
+  },
+  "where_filters_the_rows_and_then_the_groups": {
+   "digest": "314d8a6d1944ff2a",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "author",
+       "books",
+       "pages"
+      ],
+      "rows": [
+       [
+        "Haruki Murakami",
+        3,
+        "1059"
+       ]
+      ],
+      "types": [
+       "text",
+       "int",
+       "decimal"
       ]
      }
     }
@@ -8040,6 +14092,75 @@
     }
    ]
   },
+  "where_reads_a_name_that_select_gave": {
+   "digest": "c97b7d4246248035",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title",
+       "length"
+      ],
+      "rows": [
+       [
+        "Kafka on the Shore",
+        467
+       ],
+       [
+        "The Morning Star",
+        666
+       ],
+       [
+        "Lonesome Dove",
+        843
+       ]
+      ],
+      "types": [
+       "text",
+       "int"
+      ]
+     }
+    }
+   ]
+  },
+  "where_takes_a_window_function": {
+   "digest": "cb46b00be53a4286",
+   "outcomes": [
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove"
+       ],
+       [
+        "Kafka on the Shore"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    },
+    {
+     "rows": {
+      "columns": [
+       "title"
+      ],
+      "rows": [
+       [
+        "Lonesome Dove"
+       ]
+      ],
+      "types": [
+       "text"
+      ]
+     }
+    }
+   ]
+  },
   "who_has_which_book": {
    "digest": "c1ac05fc58c740df",
    "outcomes": [
@@ -8144,6 +14265,134 @@
        "decimal",
        "decimal",
        "decimal"
+      ]
+     }
+    }
+   ]
+  },
+  "write_the_rows_a_function_picks": {
+   "digest": "1f6106a898a210d9",
+   "outcomes": [
+    {
+     "number": 3
+    },
+    {
+     "number": 4
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        1,
+        3,
+        1,
+        "2025-08-02"
+       ],
+       [
+        2,
+        3,
+        2,
+        "2024-08-10"
+       ],
+       [
+        3,
+        1,
+        3,
+        "2025-02-26"
+       ],
+       [
+        4,
+        1,
+        3,
+        "2024-12-30"
+       ],
+       [
+        5,
+        1,
+        2,
+        null
+       ],
+       [
+        6,
+        3,
+        1,
+        "2024-08-31"
+       ],
+       [
+        7,
+        3,
+        2,
+        "2025-08-01"
+       ],
+       [
+        8,
+        2,
+        2,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
+      ]
+     }
+    },
+    {
+     "number": 3
+    },
+    {
+     "rows": {
+      "columns": [
+       "id",
+       "user_id",
+       "book_id",
+       "finished_at"
+      ],
+      "rows": [
+       [
+        1,
+        3,
+        1,
+        "2025-08-02"
+       ],
+       [
+        3,
+        1,
+        3,
+        "2025-02-26"
+       ],
+       [
+        5,
+        1,
+        2,
+        null
+       ],
+       [
+        7,
+        3,
+        2,
+        "2025-08-01"
+       ],
+       [
+        8,
+        2,
+        2,
+        null
+       ]
+      ],
+      "types": [
+       "int",
+       "int",
+       "int",
+       "date"
       ]
      }
     }

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 
-from .shapes import Outcome, Read, Rows, Step, Tables, Value
+from .shapes import Outcome, Query, Read, Rows, Step, Tables, Value
 
 
 def _key(value: Value) -> tuple[type, Value]:
@@ -18,6 +18,9 @@ def _row_key(row: Sequence[Value]) -> tuple:
 
 def how_to_compare(step: Step, tables: Tables) -> tuple[str, tuple[int, ...]]:
     """Whether a step's rows are a list or a bag, and where its sort columns sit."""
+    if isinstance(step, Query) and not step.count:
+        whole, places = step.order(tables)
+        return "list" if whole else "bag", places
     if not isinstance(step, Read):
         return "bag", ()
     if step.order_by and step.unique_order(tables):

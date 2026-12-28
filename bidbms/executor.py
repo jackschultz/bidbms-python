@@ -2,22 +2,28 @@
 
 from __future__ import annotations
 
-import operator
 import time
+from collections import Counter
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import IO
 
-from .aggregates import Accumulator, Aggregate, CountRows, NamedAggregates
+from .aggregates import Accumulator, NamedAggregates
 from .conditions import (
     SET_OPERATORS,
+    Comparison,
     Condition,
-    condition_columns,
     each_condition,
     format_conditions,
     map_conditions,
     matcher,
+)
+from .functions import (
+    Expression,
+    Named,
+    expression_sql,
+    listed,
+    reader,
 )
 from .types import (
     CellValue,
@@ -26,105 +32,7 @@ from .types import (
     open_csv_rows,
     parse_csv_cell,
 )
-
-OrderTerm = tuple[str, str, str]
-
-DIRECTIONS = frozenset({"asc", "desc"})
-NULLS_ORDERS = frozenset({"first", "last"})
-
-
-class Source:
-    """What a query reads from: a table's file, or the rows of another query."""
-
-    name: str
-    columns: dict[str, ColumnDef]
-
-    def read(self, needed: tuple[str, ...], *, qualified: bool) -> SourceNode:
-        """The node that reads these columns, named table.column when qualified."""
-        raise NotImplementedError
-
-
-@dataclass(frozen=True)
-class TableSource(Source):
-    name: str
-    columns: dict[str, ColumnDef]
-    path: Path
-
-    def read(self, needed: tuple[str, ...], *, qualified: bool) -> SourceNode:
-        return Scan(self.path, self.name, self.columns, needed, qualified=qualified)
-
-
-class QuerySource(Source):
-    """A named query. Its columns drop their table, as SQL's do: a selected
-    authors.id is id here, and name.id in a join."""
-
-    def __init__(self, name: str, plan: Project) -> None:
-        self.name = name
-        self.plan = plan
-        self.columns = {}
-        self.selected: dict[str, str] = {}
-        for full, col_def in plan.columns.items():
-            short = full.rpartition(".")[2]
-            if short in self.columns:
-                raise ValueError(
-                    f"{name} would have two columns named {short}, from "
-                    f"{self.selected[short]} and {full}; select only one of them"
-                )
-            self.columns[short] = col_def
-            self.selected[short] = full
-
-    def read(self, needed: tuple[str, ...], *, qualified: bool) -> SourceNode:
-        prefix = f"{self.name}." if qualified else ""
-        cells = {prefix + col: self.selected[col] for col in needed}
-        return QueryRows(self.plan, self.name, cells)
-
-
-@dataclass(frozen=True)
-class Join:
-    """One more source in a query, matched where two columns are equal.
-
-    outer_col is from a source before it, and inner_col is its own."""
-
-    kind: str
-    source: Source
-    outer_col: str
-    inner_col: str
-
-
-def joined_columns(source: Source, joins: tuple[Join, ...]) -> dict[str, ColumnDef]:
-    """The columns of the rows a query reads, named table.column in a join.
-
-    A column an outer join can fill with NULL becomes nullable."""
-    if not joins:
-        return source.columns
-    out = {f"{source.name}.{col}": col_def for col, col_def in source.columns.items()}
-    for join in joins:
-        if join.kind == "full":
-            out = {
-                name: replace(col_def, nullable=True)
-                for name, col_def in out.items()
-            }
-        fills_nulls = join.kind in ("left", "full")
-        for col, col_def in join.source.columns.items():
-            out[f"{join.source.name}.{col}"] = (
-                replace(col_def, nullable=True) if fills_nulls else col_def
-            )
-    return out
-
-
-def grouped_columns(
-    columns: dict[str, ColumnDef],
-    group_by: tuple[str, ...],
-    aggregates: NamedAggregates,
-) -> dict[str, ColumnDef]:
-    """The columns of the rows a grouped query returns: the group key, then
-    each aggregate by its name. No other column of the rows read is left,
-    since it can hold many values within one group.
-    """
-    out = {col: columns[col] for col in group_by}
-    for name, agg in aggregates:
-        out[name] = agg.output_column(columns)
-    return out
+from .windows import NamedWindows, OrderTerm, order_sql
 
 
 class PlanNode:
@@ -238,8 +146,8 @@ class QueryRows(SourceNode):
     """The rows of a query used as a table. When it is reopened, the query runs
     on the first open only, and each later one gives the same rows again."""
 
-    def __init__(self, child: Project, name: str, cells: dict[str, str]) -> None:
-        self.child: PlanNode = child
+    def __init__(self, child: PlanNode, name: str, cells: dict[str, str]) -> None:
+        self.child = child
         self.name = name
         self.cells = cells  # each cell's name here, and in the query's own row
         self.names = tuple(cells)
@@ -284,9 +192,10 @@ class NestedLoopJoin(PlanNode):
         self,
         outer: PlanNode,
         inner: PlanNode,
-        outer_col: str,
+        outer_col: Expression,
         inner_col: str,
         kind: str,
+        columns: dict[str, ColumnDef],
         outer_names: tuple[str, ...],
         inner_names: tuple[str, ...],
     ) -> None:
@@ -295,6 +204,7 @@ class NestedLoopJoin(PlanNode):
         self.outer_col = outer_col
         self.inner_col = inner_col
         self.kind = kind
+        self._read_outer = reader(outer_col, columns)
         self._no_outer_match: Row = dict.fromkeys(outer_names)
         self._no_inner_match: Row = dict.fromkeys(inner_names)
         self._outer_row: Row | None = None
@@ -315,7 +225,8 @@ class NestedLoopJoin(PlanNode):
             "left": "Nested Loop Left Join",
             "full": "Nested Loop Full Join",
         }
-        return f"{names[self.kind]} ({self.outer_col} = {self.inner_col})"
+        outer = expression_sql(self.outer_col, {})
+        return f"{names[self.kind]} ({outer} = {self.inner_col})"
 
     def open(self) -> None:
         # The inner input is opened in next(), once for each outer row.
@@ -349,7 +260,7 @@ class NestedLoopJoin(PlanNode):
                 self._inner_idx = 0
                 self.inner.open()
 
-            key = self._outer_row[self.outer_col]
+            key = self._read_outer(self._outer_row)
             while (inner_row := self.inner.next()) is not None:
                 idx = self._inner_idx
                 self._inner_idx += 1
@@ -372,7 +283,7 @@ class Subquery(PlanNode):
         self.number = number
         self.column = column
         self.op = op
-        (self.selected,) = child.columns
+        [(self.selected, _)] = child.selected
         self.values: list[CellValue | None] = []
 
     def children(self) -> tuple[PlanNode, ...]:
@@ -426,22 +337,10 @@ def row_test(
     for subquery in subqueries:
         execute_plan(subquery)
 
-    def answered(column: str, op: str, value: object) -> tuple[str, str, object]:
-        return (column, op, value.answer() if isinstance(value, Subquery) else value)
+    def answered(tested: Expression, op: str, value: object) -> Comparison:
+        return (tested, op, value.answer() if isinstance(value, Subquery) else value)
 
     return matcher(map_conditions(filters, answered), columns)
-
-
-def _without_nulls(
-    columns: dict[str, ColumnDef], filters: tuple[Condition, ...]
-) -> dict[str, ColumnDef]:
-    """The columns once filtered: one that `is not` None can't hold a NULL."""
-    alone = (each for each in filters if isinstance(each, tuple))
-    kept = {column for column, op, _ in alone if op == "is not"}
-    return {
-        name: replace(col_def, nullable=False) if name in kept else col_def
-        for name, col_def in columns.items()
-    }
 
 
 class Filter(PlanNode):
@@ -502,10 +401,15 @@ class Sort(PlanNode):
         child: PlanNode,
         order_by: tuple[OrderTerm, ...],
         keep: tuple[str, ...],
+        columns: dict[str, ColumnDef],
     ) -> None:
         self.child = child
         self.order_by = order_by
-        self.keep = keep
+        self.keep = keep  # the columns that a node above this one reads
+        self._terms = [
+            (reader(item, columns), direction, nulls)
+            for item, direction, nulls in order_by
+        ]
         self.rows: list[Row] | None = None
         self.index: int = 0
         self.buffered: int = 0
@@ -520,11 +424,7 @@ class Sort(PlanNode):
         return (f"buffered={self.buffered:,}",)
 
     def describe(self) -> str:
-        terms = ", ".join(
-            f"{col} {direction.upper()} NULLS {nulls.upper()}"
-            for col, direction, nulls in self.order_by
-        )
-        return f"Sort (by={terms})"
+        return f"Sort (by={_order_shown(self.order_by)})"
 
     def open(self) -> None:
         self.rows = None
@@ -538,18 +438,17 @@ class Sort(PlanNode):
             while (row := self.child.next()) is not None:
                 rows.append({col: row[col] for col in self.keep})
             self.buffered = len(rows)
-            for col, direction, nulls in reversed(self.order_by):
-                present = [r for r in rows if r[col] is not None]
-                missing = [r for r in rows if r[col] is None]
-                present.sort(
-                    key=operator.itemgetter(col),
-                    reverse=(direction == "desc"),
-                )
-                rows = (
+            for read, direction, nulls in reversed(self._terms):
+                keys = [read(row) for row in rows]
+                missing = [place for place, key in enumerate(keys) if key is None]
+                present = [place for place, key in enumerate(keys) if key is not None]
+                present.sort(key=keys.__getitem__, reverse=(direction == "desc"))
+                places = (
                     missing + present
                     if nulls == "first"
                     else present + missing
                 )
+                rows = [rows[place] for place in places]
             self.rows = rows
         if self.index >= len(self.rows):
             return None
@@ -626,12 +525,21 @@ class Limit(PlanNode):
         return row
 
 
-class Project(PlanNode):
-    """Keep only the selected columns in SELECT order."""
+class LimitPer(PlanNode):
+    """Return at most n rows for each value of some columns, the first to come."""
 
-    def __init__(self, child: PlanNode, columns: dict[str, ColumnDef]) -> None:
+    def __init__(
+        self,
+        child: PlanNode,
+        n: int,
+        per: tuple[Expression, ...],
+        columns: dict[str, ColumnDef],
+    ) -> None:
         self.child = child
-        self.columns = columns
+        self.n = n
+        self.per = per
+        self._read = [reader(item, columns) for item in per]
+        self.returned: Counter[tuple[CellValue | None, ...]] = Counter()
 
     def children(self) -> tuple[PlanNode, ...]:
         return (self.child,)
@@ -640,13 +548,63 @@ class Project(PlanNode):
         (self.child,) = children
 
     def describe(self) -> str:
-        return f"Project (columns={', '.join(self.columns)})"
+        return f"Limit (count={self.n}, per={_shown(self.per)})"
+
+    def open(self) -> None:
+        self.returned.clear()
+        self.child.open()
+
+    def next(self) -> Row | None:
+        while (row := self.child.next()) is not None:
+            key = tuple(read(row) for read in self._read)
+            if self.returned[key] < self.n:
+                self.returned[key] += 1
+                return row
+        return None
+
+
+class Project(PlanNode):
+    """Keep only the selected columns and functions, in SELECT order."""
+
+    def __init__(
+        self,
+        child: PlanNode,
+        selected: Named,
+        columns: dict[str, ColumnDef],
+    ) -> None:
+        self.child = child
+        self.selected = selected
+        self._read = [(name, reader(item, columns)) for name, item in selected]
+
+    def children(self) -> tuple[PlanNode, ...]:
+        return (self.child,)
+
+    def set_children(self, children: tuple[PlanNode, ...]) -> None:
+        (self.child,) = children
+
+    def describe(self) -> str:
+        return f"Project (columns={listed(self.selected, {})})"
 
     def next(self) -> Row | None:
         row = self.child.next()
         if row is None:
             return None
-        return {col: row[col] for col in self.columns}
+        return {name: read(row) for name, read in self._read}
+
+
+def _shown(expressions: tuple[Expression, ...]) -> str:
+    return ", ".join(expression_sql(each, {}) for each in expressions)
+
+
+def _order_shown(terms: tuple[OrderTerm, ...]) -> str:
+    return order_sql(terms, lambda item: expression_sql(item, {}))
+
+
+def _cell_reader(
+    reads: Expression, columns: dict[str, ColumnDef]
+) -> Callable[[Row], CellValue | None]:
+    """What a total or a window function takes from a row. COUNT(*) takes nothing."""
+    return (lambda _row: None) if reads == "*" else reader(reads, columns)
 
 
 class HashAggregate(PlanNode):
@@ -658,12 +616,15 @@ class HashAggregate(PlanNode):
     def __init__(
         self,
         child: PlanNode,
-        group_by: tuple[str, ...],
+        group_by: Named,
         aggregates: NamedAggregates,
+        columns: dict[str, ColumnDef],
     ) -> None:
         self.child = child
         self.group_by = group_by
         self.aggregates = aggregates
+        self._read_key = [reader(item, columns) for _, item in group_by]
+        self._read_values = [_cell_reader(a.reads, columns) for _, a in aggregates]
         self.rows: list[Row] | None = None
         self.index: int = 0
         self.groups: int = 0
@@ -678,10 +639,10 @@ class HashAggregate(PlanNode):
         return (f"groups={self.groups:,}",) if self.group_by else ()
 
     def describe(self) -> str:
-        aggs = ", ".join(f"{agg.sql()} AS {name}" for name, agg in self.aggregates)
+        aggs = ", ".join(f"{agg.sql({})} AS {name}" for name, agg in self.aggregates)
         if not self.group_by:
             return f"Aggregate ({aggs})"
-        keys = f"by={', '.join(self.group_by)}"
+        keys = f"by={listed(self.group_by, {})}"
         return f"HashAggregate ({keys}; {aggs})" if aggs else f"HashAggregate ({keys})"
 
     def open(self) -> None:
@@ -703,15 +664,16 @@ class HashAggregate(PlanNode):
     def _group_rows(self) -> list[Row]:
         groups: dict[tuple[CellValue | None, ...], list[Accumulator]] = {}
         while (row := self.child.next()) is not None:
-            key = tuple(row[col] for col in self.group_by)
+            key = tuple(read(row) for read in self._read_key)
             if key not in groups:
-                groups[key] = [agg.function() for _, agg in self.aggregates]
-            for (_, agg), acc in zip(self.aggregates, groups[key], strict=True):
-                acc.step(None if agg.column == "*" else row[agg.column])
+                groups[key] = [agg.start() for _, agg in self.aggregates]
+            for read, acc in zip(self._read_values, groups[key], strict=True):
+                acc.step(read(row))
         if not self.group_by and not groups:
-            groups[()] = [agg.function() for _, agg in self.aggregates]
+            groups[()] = [agg.start() for _, agg in self.aggregates]
+        names = [name for name, _ in self.group_by]
         return [
-            dict(zip(self.group_by, key, strict=True))
+            dict(zip(names, key, strict=True))
             | {
                 name: acc.finalize()
                 for (name, _), acc in zip(self.aggregates, accs, strict=True)
@@ -722,6 +684,108 @@ class HashAggregate(PlanNode):
     def close(self) -> None:
         self.rows = None
         self.index = 0
+        self.child.close()
+
+
+class WindowAgg(PlanNode):
+    """Add a cell to each row for every window function that has this per and this
+    order. The rows come sorted by both, and one group of them is read at a time."""
+
+    def __init__(
+        self,
+        child: PlanNode,
+        windows: NamedWindows,
+        columns: dict[str, ColumnDef],
+    ) -> None:
+        self.child = child
+        self.windows = windows
+        window = windows[0][1]
+        self.per = window.groups
+        self.order_by = window.order
+        self._read_group = [reader(item, columns) for item in self.per]
+        self._read_order = [reader(item, columns) for item, _, _ in self.order_by]
+        functions = [(name, window.function) for name, window in windows]
+        self._cells = [
+            (name, function.in_window, _cell_reader(function.reads, columns))
+            for name, function in functions
+        ]
+        self._started: bool = False
+        self._first_of_next: Row | None = None
+        self._rows: Iterator[Row] = iter(())
+        self.groups: int = 0
+        self.buffered: int = 0  # the most rows it had at once
+
+    def children(self) -> tuple[PlanNode, ...]:
+        return (self.child,)
+
+    def set_children(self, children: tuple[PlanNode, ...]) -> None:
+        (self.child,) = children
+
+    def extra_stats(self) -> tuple[str, ...]:
+        return (f"groups={self.groups:,}", f"buffered={self.buffered:,}")
+
+    def describe(self) -> str:
+        parts = [f"per={_shown(self.per)}"] if self.per else []
+        parts += [f"by={_order_shown(self.order_by)}"] if self.order_by else []
+        parts.append(
+            ", ".join(f"{w.function.sql({})} AS {name}" for name, w in self.windows)
+        )
+        return f"WindowAgg ({'; '.join(parts)})"
+
+    def open(self) -> None:
+        self._started = False
+        self._first_of_next = None
+        self._rows = iter(())
+        self.groups = 0
+        self.buffered = 0
+        self.child.open()
+
+    def next(self) -> Row | None:
+        row = next(self._rows, None)
+        if row is None:
+            self._rows = iter(self._next_group())
+            row = next(self._rows, None)
+        return row
+
+    def _next_group(self) -> list[Row]:
+        """The next rows with the same per, each with its new cells."""
+        if not self._started:
+            self._started = True
+            self._first_of_next = self.child.next()
+        first, self._first_of_next = self._first_of_next, None
+        if first is None:
+            return []
+        rows, key = [first], [read(first) for read in self._read_group]
+        while (row := self.child.next()) is not None:
+            if [read(row) for read in self._read_group] != key:
+                self._first_of_next = row
+                break
+            rows.append(row)
+        self.groups += 1
+        self.buffered = max(self.buffered, len(rows))
+        firsts = self._first_ties(rows)
+        added = [
+            (name, answer([read(row) for row in rows], firsts))
+            for name, answer, read in self._cells
+        ]
+        return [
+            row | {name: answers[place] for name, answers in added}
+            for place, row in enumerate(rows)
+        ]
+
+    def _first_ties(self, rows: list[Row]) -> list[int]:
+        """Where the first row tied with each one is. With no order, all of them tie."""
+        firsts: list[int] = []
+        before: list[CellValue | None] | None = None
+        for place, row in enumerate(rows):
+            here = [read(row) for read in self._read_order]
+            firsts.append(firsts[-1] if here == before else place)
+            before = here
+        return firsts
+
+    def close(self) -> None:
+        self._rows = iter(())
+        self._first_of_next = None
         self.child.close()
 
 
@@ -778,101 +842,6 @@ def wrap_analyze(node: PlanNode) -> Analyze:
     if wrapped_children:
         node.set_children(wrapped_children)
     return Analyze(node)
-
-
-def _build_source(
-    source: Source, joins: tuple[Join, ...], referenced: set[str]
-) -> PlanNode:
-    """The bottom of a plan: one source, joined to one more for each join.
-
-    Each reads only the columns the query names or its joins compare."""
-    referenced = referenced | {
-        col for join in joins for col in (join.outer_col, join.inner_col)
-    }
-
-    def read(source: Source) -> SourceNode:
-        prefix = f"{source.name}." if joins else ""
-        needed = tuple(col for col in source.columns if prefix + col in referenced)
-        return source.read(needed, qualified=bool(joins))
-
-    base = read(source)
-    plan: PlanNode = base
-    outer_names = base.names
-    for join in joins:
-        inner = read(join.source)
-        inner.reopened = True
-        plan = NestedLoopJoin(
-            plan,
-            inner,
-            join.outer_col,
-            join.inner_col,
-            join.kind,
-            outer_names,
-            inner.names,
-        )
-        outer_names = outer_names + inner.names
-    return plan
-
-
-def build_plan(
-    *,
-    source: Source,
-    selected: tuple[str, ...],
-    filters: tuple[Condition, ...],
-    order_by: tuple[OrderTerm, ...],
-    offset: int | None,
-    limit: int | None,
-    joins: tuple[Join, ...] = (),
-    group_by: tuple[str, ...] = (),
-    aggregates: NamedAggregates = (),
-    having: tuple[Condition, ...] = (),
-) -> Project:
-    """Build the plan that reads rows, in the order SQL runs its clauses."""
-    grouped = bool(group_by or aggregates)
-    referenced = set(condition_columns(filters))
-    if grouped:
-        referenced |= set(group_by)
-        referenced |= {agg.column for _, agg in aggregates if agg.column != "*"}
-    else:
-        referenced |= set(selected) | {col for col, _, _ in order_by}
-    plan = _build_source(source, joins, referenced)
-    row_columns = joined_columns(source, joins)
-    if filters:
-        plan = Filter(plan, row_columns, filters)
-        row_columns = _without_nulls(row_columns, filters)
-    if grouped:
-        plan = HashAggregate(plan, group_by, aggregates)
-        row_columns = grouped_columns(row_columns, group_by, aggregates)
-        if having:
-            plan = Filter(plan, row_columns, having)
-            row_columns = _without_nulls(row_columns, having)
-    if order_by:
-        sort_cols = set(selected) | {col for col, _, _ in order_by}
-        keep = tuple(col for col in row_columns if col in sort_cols)
-        plan = Sort(plan, order_by, keep)
-    if offset:
-        plan = Offset(plan, offset)
-    if limit is not None:
-        plan = Limit(plan, limit)
-    return Project(plan, {col: row_columns[col] for col in selected})
-
-
-COUNT_ROWS = Aggregate(CountRows, "*")
-
-
-def build_count_plan(
-    *,
-    source: Source,
-    filters: tuple[Condition, ...],
-    joins: tuple[Join, ...] = (),
-) -> PlanNode:
-    """Build an execution plan for a COUNT(*) query: an aggregate with no
-    group key, answering one row, {"count": n}."""
-    referenced = set(condition_columns(filters))
-    plan = _build_source(source, joins, referenced)
-    if filters:
-        plan = Filter(plan, joined_columns(source, joins), filters)
-    return HashAggregate(plan, (), (("count", COUNT_ROWS),))
 
 
 def execute_plan(plan: PlanNode) -> list[Row]:

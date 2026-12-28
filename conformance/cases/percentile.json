@@ -1,0 +1,35 @@
+{
+ "tables": [
+  {"name": "books", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "title", "type": "text"}, {"name": "author", "type": "text"}, {"name": "pages", "type": "int"}]},
+  {"name": "prices", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "price", "type": "decimal", "nullable": true}, {"name": "weight", "type": "float", "nullable": true}]}
+ ],
+ "rows": {
+  "books": [
+    [1, "Lonesome Dove", "McMurtry", 843],
+    [2, "Kafka", "Murakami", 467],
+    [3, "Wind-Up Bird", "Murakami", 607],
+    [4, "The Unconsoled", "Ishiguro", 535],
+    [5, "The Buried Giant", "Ishiguro", 317],
+    [6, "Never Let Me Go", "Ishiguro", 288]
+  ],
+  "prices": [
+    [1, "10.10", 1.5],
+    [2, "20.25", 2.5],
+    [3, null, null],
+    [4, "0.05", 10.0]
+  ]
+ },
+ "cases": [
+  {"name": "the_median_of_an_even_number", "about": "Halfway between the middle two.", "steps": [
+    {"read": {"table": "books", "aggregate": {"typical": ["percentile", "pages", "0.5"]}}}]},
+  {"name": "median_of_each_author", "steps": [
+    {"read": {"table": "books", "group_by": ["author"], "aggregate": {"typical": ["percentile", "pages", "0.5"], "books": ["count", "*"]}, "having": [["typical", ">", 400]], "order_by": [["typical", "desc"], ["author"]]}}]},
+  {"name": "percentiles_from_smallest_to_largest", "steps": [
+    {"read": {"table": "books", "aggregate": {"least": ["percentile", "pages", "0"], "low": ["percentile", "pages", "0.1"], "high": ["percentile", "pages", "0.9"], "most": ["percentile", "pages", "1"]}}}]},
+  {"name": "percentile_skips_null", "steps": [
+    {"read": {"table": "prices", "aggregate": {"price": ["percentile", "price", "0.5"], "weight": ["percentile", "weight", "0.25"]}}},
+    {"read": {"table": "prices", "where": [["id", "=", 3]], "aggregate": {"price": ["percentile", "price", "0.5"]}}}]},
+  {"name": "percentile_keeps_every_digit", "about": "PostgreSQL turns the values into floats, which hold about 15 digits.", "shows": ["percentile-digits"], "tables": [{"name": "prices", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "price", "type": "decimal", "nullable": true}, {"name": "weight", "type": "float", "nullable": true}]}], "rows": {"prices": [[1, "12345678901234567890.25", null], [2, "12345678901234567890.75", null]]}, "steps": [
+    {"read": {"table": "prices", "aggregate": {"price": ["percentile", "price", "0.5"]}}}]}
+ ]
+}

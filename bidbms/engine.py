@@ -11,41 +11,54 @@ import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, overload
+from typing import Any, overload
 
-from .aggregates import Aggregate, NamedAggregates
+from .aggregates import Aggregate, Total
 from .conditions import (
     AllOf,
     AnyOf,
-    Condition,
     QueryValue,
-    check_conditions,
-    check_shapes,
-    comparable,
-    condition_columns,
-    format_conditions,
+    check_readable,
     one_condition,
+    operands,
 )
 from .executor import (
-    DIRECTIONS,
-    NULLS_ORDERS,
-    Join,
-    OrderTerm,
-    PlanNode,
-    Project,
-    QuerySource,
-    Source,
-    Subquery,
-    TableSource,
-    build_count_plan,
-    build_plan,
     execute_plan,
     format_plan,
-    grouped_columns,
-    joined_columns,
     row_test,
     subqueries_in,
     wrap_analyze,
+)
+from .functions import (
+    Call,
+    Col,
+    Computed,
+    Expression,
+    Named,
+    expression_def,
+    reader,
+)
+from .hints import COLUMN_TYPES, CREATE_TABLE, Explained, written
+from .planner import plan_count, plan_rows, with_subqueries
+from .printer import count_sql, rows_sql
+from .resolve import (
+    Filtered,
+    QuerySource,
+    Resolved,
+    Source,
+    TableSource,
+    resolve,
+)
+from .steps import (
+    AddTotals,
+    GroupBy,
+    JoinTable,
+    OrderBy,
+    Select,
+    SkipRows,
+    Step,
+    TakeRows,
+    Where,
 )
 from .types import (
     TYPES,
@@ -64,6 +77,7 @@ from .types import (
     validate_value,
     write_csv_row,
 )
+from .windows import columns_of, order_term, refuse_windows
 
 # Lowercase letters, digits and underscores, starting with a letter.
 NAME = re.compile(r"[a-z][a-z0-9_]*")
@@ -102,6 +116,7 @@ class _NoDefault:
 
 
 _NO_DEFAULT = _NoDefault()
+ALL: Named = (("*", "*"),)  # select("*")
 
 
 @dataclass(frozen=True)
@@ -111,6 +126,12 @@ class Column:
     type: str
     nullable: bool = False
     default: Any = _NO_DEFAULT
+
+
+Column.__init__ = written(  # type: ignore[method-assign]
+    'Column("text", nullable=True, default=None) for one that an insert can leave out, '
+    'or Column("int", default=db.create_sequence("loan_ids")) to have it number itself'
+)(Column.__init__)
 
 
 @dataclass(frozen=True)
@@ -374,6 +395,14 @@ class _SeenKeys:
             self.values.add(key)
 
 
+@dataclass(frozen=True)
+class _Changes:
+    """An update: the columns it sets, and what gives a row's new cells."""
+
+    columns: tuple[str, ...]
+    of: Callable[[Row], Row]
+
+
 class _SequenceFill:
     """Fills one column with its sequence's next free numbers.
 
@@ -439,8 +468,10 @@ class Sequence:
 
 
 @dataclass(frozen=True)
-class QueryTable:
+class QueryTable(Explained):
     """A query with a name, which can stand where a table goes."""
+
+    _kind = "A named query"
 
     query: Query
     name: str
@@ -453,38 +484,78 @@ def _require_table(table: object) -> None:
         raise TypeError(f"A table is a name or query.as_table(...), not {table!r}")
 
 
+def _named_functions(method: str, functions: dict[str, Any]) -> Named:
+    """What a method was given by name, as in year=fn.year("lent_at")."""
+    for name, item in functions.items():
+        _validate_name(method, name)
+        if isinstance(item, str):
+            raise TypeError(
+                f"{method}({name}=...) takes col({item!r}) for that column, or a "
+                f"function of one, such as fn.year({item!r})"
+            )
+        if not isinstance(item, Col):
+            check_readable(f"{method}({name}=...)", item)
+    return tuple(
+        (name, item.name if isinstance(item, Col) else item)
+        for name, item in functions.items()
+    )
+
+
+def _plain_columns(method: str, columns: tuple[Any, ...]) -> Named:
+    for col in columns:
+        if isinstance(col, Computed) and not isinstance(col, Col):
+            name = col.name if isinstance(col, Call) and col.name.isalpha() else "name"
+            raise TypeError(
+                f"{method}() takes a function by name, as in {name}={col!r}"
+            )
+        check_readable(f"{method}()", col)
+    return tuple((col, col) for col in columns)
+
+
+def _require_different(method: str, named: Named) -> None:
+    seen: set[str] = set()
+    for name, _ in named:
+        if name in seen:
+            raise ValueError(f"Duplicate column in {method}(): {name}")
+        seen.add(name)
+
+
+def _validate_bound(method: str, value: Any) -> None:
+    if type(value) is not int:
+        raise TypeError(f"{method}() requires a non-negative int")
+    if value < 0:
+        raise ValueError(f"{method}() requires a non-negative int")
+
+
+JOINED = '"books", on=("loans.book_id", "books.id")'
+
+
+def _join_step(method: str, table: Any, on: Any) -> JoinTable:
+    _require_table(table)
+    pair = isinstance(on, tuple) and len(on) == 2
+    if not pair or not all(isinstance(col, str) for col in on):
+        raise TypeError(
+            "on must be a pair of table.column names, "
+            "e.g. on=('loans.book_id', 'books.id')"
+        )
+    return JoinTable(method, table, on)
+
+
 @dataclass(frozen=True)
-class Query(QueryValue):
-    """An immutable query that starts from one table and can join more."""
+class Query(QueryValue, Explained):
+    """A table and the steps taken with its rows, in the order they are written.
+    It never changes: each step gives a new query."""
+
+    _kind = "Query"
 
     _db: BIDBMS = field(repr=False)
     _table: str | QueryTable
-    # kind ("inner", "left", or "full"), the table, and the two columns to compare
-    _joins: tuple[tuple[str, str | QueryTable, Any], ...] = ()
-    _filters: tuple[Condition, ...] = ()
-    _select: tuple[str, ...] | None = None
-    _order_by: tuple[tuple[str, str, str], ...] = ()
-    _limit: int | None = None
-    _offset: int | None = None
-    _group_by: tuple[str, ...] = ()
-    _aggregates: NamedAggregates = ()
-    _having: tuple[Condition, ...] = ()
+    _steps: tuple[Step, ...] = ()
 
-    if not TYPE_CHECKING:  # or a type checker would accept any name
+    def _then(self, step: Step) -> Query:
+        return replace(self, _steps=(*self._steps, step))
 
-        def __getattr__(self, name: str) -> Any:
-            # Python would suggest where(), which would make an OR an AND.
-            if name.startswith("or_") or name.endswith("_any"):
-                message = f"Query has no {name}(); for OR, write .where(any_of(...))"
-                raise AttributeError(message, name=name, obj=None)
-            if name in ("as_", "alias", "named", "subquery"):
-                message = (
-                    f"Query has no {name}(); to use a query as a table, "
-                    f'write .as_table("name")'
-                )
-                raise AttributeError(message, name=name, obj=None)
-            raise AttributeError(f"Query has no {name}()", name=name, obj=self)
-
+    @written('as_table("long_books"), and read it with db.table(...) or join it')
     def as_table(self, name: str) -> QueryTable:
         """Name this query, to stand where a table goes: in db.table() or a join."""
         _validate_name("table", name)
@@ -497,311 +568,158 @@ class Query(QueryValue):
     def _table_path(self) -> Path:
         return self._db.data_dir / f"{self._table_name}.csv"
 
+    @written(f'join({JOINED})')
     def join(self, table: str | QueryTable, *, on: tuple[str, str]) -> Query:
         """Add a table with an inner join: a row for each pair of rows whose
         two columns are equal, e.g. .join("books", on=("loans.book_id",
-        "books.id")). From here every column is named table.column."""
-        return replace(self, _joins=self._joins + (("inner", table, on),))
+        "books.id")). From here a step names each column as table.column."""
+        return self._then(_join_step("join", table, on))
 
+    @written(f'left_join({JOINED})')
     def left_join(self, table: str | QueryTable, *, on: tuple[str, str]) -> Query:
         """Add a table with a left join: an inner join that also keeps each
         row so far that matched nothing, with NULL in the new table's
         columns."""
-        return replace(self, _joins=self._joins + (("left", table, on),))
+        return self._then(_join_step("left_join", table, on))
 
+    @written(f'full_join({JOINED})')
     def full_join(self, table: str | QueryTable, *, on: tuple[str, str]) -> Query:
         """Add a table with a full outer join: keeps matched pairs, unmatched
         rows from the left (with NULL on the right), and unmatched rows from
         the right (with NULL on the left)."""
-        return replace(self, _joins=self._joins + (("full", table, on),))
+        return self._then(_join_step("full_join", table, on))
 
-    def select(self, *columns: str) -> Query:
-        return replace(self, _select=columns)
+    def select(self, /, *columns: str, **named: Computed) -> Query:
+        """Choose the columns to return, or "*" for all of them, and by name what
+        is worked out from them, as in select("title", age=2026 - col("year")).
+        One name can read another, in any order, unless a column has that name."""
+        chosen = _plain_columns("select", columns)
+        items = (*chosen, *_named_functions("select", named))
+        if not items:
+            raise ValueError("select() requires at least one column (or '*')")
+        if "*" in dict(items) and len(items) > 1:
+            raise ValueError("select('*') cannot be combined with other columns")
+        return self._then(Select(items))
 
     @overload
-    def where(self, column: str, op: str, value: Any, /) -> Query: ...
+    def where(self, column: Expression, op: str, value: Any, /) -> Query: ...
     @overload
     def where(self, group: AnyOf | AllOf, /) -> Query: ...
     def where(self, *condition: Any) -> Query:
-        """Keep the rows that match a column, an operator and a value, or one
-        any_of() or all_of(). Each further where() must match too."""
-        added = one_condition("where", condition)
-        return replace(self, _filters=(*self._filters, added))
+        """Keep the rows, at this place in the query, that match a column, an
+        operator and a value, or one any_of() or all_of(). After aggregate() it
+        filters the groups, and after select() it can read the names given there."""
+        return self._then(Where(one_condition(condition)))
 
-    def group_by(self, *columns: str) -> Query:
-        """Group the rows read by one or more columns, the group key, so the
-        query returns one row for each different value of the key."""
-        if self._group_by:
-            raise ValueError("group_by() can only be called once")
-        if not columns:
+    def group_by(self, /, *columns: str, **named: Computed) -> Query:
+        """Return one row for each different value of these columns, and of
+        functions by name, as in group_by(year=fn.year("finished_at"))."""
+        steps = (step for step in reversed(self._steps) if not isinstance(step, Where))
+        if isinstance(next(steps, None), GroupBy):
+            raise ValueError(
+                'group_by() takes all its columns at once, as in group_by("a", "b")'
+            )
+        if not columns and not named:
             raise ValueError("group_by() requires at least one column")
-        seen: set[str] = set()
-        for col in columns:
-            if not isinstance(col, str):
-                raise TypeError("group_by() column names must be str")
-            if col in seen:
-                raise ValueError(f"Duplicate column in group_by(): {col}")
-            seen.add(col)
-        return replace(self, _group_by=columns)
+        plain = _plain_columns("group_by", columns)
+        keys = (*plain, *_named_functions("group_by", named))
+        refuse_windows("group_by()", *(key for _, key in keys))
+        _require_different("group_by", keys)
+        return self._then(GroupBy(keys))
 
-    def aggregate(self, /, **aggs: Aggregate) -> Query:
-        """Add totals by name, as in aggregate(total=fn.sum("pages")).
-        Without group_by() every row is in one group."""
+    def aggregate(self, /, **aggs: Total) -> Query:
+        """Add up the rows by name, as in aggregate(total=fn.sum("pages")): those of
+        each group after group_by(), and all of them in one group otherwise."""
         if not aggs:
             raise ValueError("aggregate() requires at least one aggregate")
+        totals: dict[str, Aggregate] = {}
         for name, agg in aggs.items():
             _validate_name("aggregate", name)
-            if name in dict(self._aggregates):
-                raise ValueError(f"Duplicate aggregate name: {name}")
             if not isinstance(agg, Aggregate):
                 raise TypeError(
                     f"aggregate({name}=...) takes a function, "
                     f'such as fn.sum("pages"), not {agg!r}'
                 )
-        return replace(self, _aggregates=(*self._aggregates, *aggs.items()))
+            totals[name] = agg
+        return self._then(AddTotals(tuple(totals.items())))
 
-    @overload
-    def having(self, column: str, op: str, value: Any, /) -> Query: ...
-    @overload
-    def having(self, group: AnyOf | AllOf, /) -> Query: ...
-    def having(self, *condition: Any) -> Query:
-        """Filter the grouped rows as where() filters the rows read, naming
-        the group key or an aggregate, e.g. .having("book_count", ">=", 2)."""
-        added = one_condition("having", condition)
-        return replace(self, _having=(*self._having, added))
-
+    @written('order_by("lent_at", "desc").order_by("id")')
     def order_by(
-        self, column: str, direction: str = "asc", *, nulls: str = "last"
+        self, column: Expression, direction: str = "asc", *, nulls: str = "last"
     ) -> Query:
-        return replace(
-            self, _order_by=self._order_by + ((column, direction, nulls),)
-        )
+        """Sort by a column, a function of one, or a name that select() gave.
+        Each further order_by() breaks the ties of those before it, and one after
+        a limit() sorts the rows that are left."""
+        check_readable("order_by()", column)
+        return self._then(OrderBy(order_term(column, direction, nulls)))
 
-    def limit(self, n: int) -> Query:
-        return replace(self, _limit=n)
+    def limit(
+        self,
+        n: int,
+        *,
+        per: Expression | list[Expression] | tuple[Expression, ...] | None = None,
+    ) -> Query:
+        """Return the first n rows, or the first n for each value of per, as in
+        order_by("lent_at", "desc").limit(1, per="user_id")."""
+        _validate_bound("limit", n)
+        if per is None:
+            return self._then(TakeRows(n))
+        columns = columns_of(per)
+        for col in columns:
+            check_readable("limit(per=...)", col)
+        refuse_windows("limit(per=...)", *columns)
+        return self._then(TakeRows(n, columns))
 
     def offset(self, n: int) -> Query:
-        return replace(self, _offset=n)
-
-    def _validate_order_by_shape(self) -> tuple[OrderTerm, ...]:
-        normalized: list[OrderTerm] = []
-        for col, direction, nulls in self._order_by:
-            if not isinstance(col, str):
-                raise TypeError("order_by() column name must be str")
-            if not isinstance(direction, str):
-                raise TypeError("order_by() direction must be str")
-            low = direction.lower()
-            if low not in DIRECTIONS:
-                raise ValueError(
-                    f"Unsupported sort direction: {direction!r} "
-                    "(expected 'asc' or 'desc')"
-                )
-            if not isinstance(nulls, str):
-                raise TypeError("order_by() nulls must be str")
-            low_nulls = nulls.lower()
-            if low_nulls not in NULLS_ORDERS:
-                raise ValueError(
-                    f"Unsupported nulls order: {nulls!r} "
-                    "(expected 'first' or 'last')"
-                )
-            normalized.append((col, low, low_nulls))
-        return tuple(normalized)
-
-    def _validate_order_by(
-        self, columns: dict[str, ColumnDef]
-    ) -> tuple[OrderTerm, ...]:
-        normalized = self._validate_order_by_shape()
-        for col, _, _ in normalized:
-            if col not in columns:
-                raise unknown_column(col, columns)
-        return normalized
-
-    def _validate_bound(self, name: str, value: int | None) -> int | None:
-        if value is None:
-            return None
-        if type(value) is not int:
-            raise TypeError(f"{name}() requires a non-negative int")
-        if value < 0:
-            raise ValueError(f"{name}() requires a non-negative int")
-        return value
+        """Skip the first n rows. Beside a limit(), it skips before that counts."""
+        _validate_bound("offset", n)
+        return self._then(SkipRows(n))
 
     def sql(self, *, count: bool = False) -> tuple[str, list[Any]]:
-        """Format this query as a SELECT and its parameters, for reading.
+        """Format this query as SQL and its parameters, for reading.
 
         Names are not quoted, so one that is an SQL keyword will not run."""
-        join_words = {
-            "inner": "JOIN",
-            "left": "LEFT JOIN",
-            "full": "FULL OUTER JOIN",
-        }
-        params: list[Any] = []
+        return count_sql(self._resolve()) if count else rows_sql(self._answers("sql"))
 
-        def named(table: str | QueryTable) -> str:
-            if isinstance(table, str):
-                return table
-            text, inner_params = table.query.sql()
-            params.extend(inner_params)
-            return f"({text}) AS {table.name}"
+    def _resolve(self, schemas: dict[str, _TableSchema] | None = None) -> Resolved:
+        """What each step does, once every table and column is known to be there."""
+        schemas = self._db._load_schemas() if schemas is None else schemas
 
-        _require_table(self._table)
-        source = named(self._table)
-        for kind, table, (left, right) in self._validate_joins_shape():
-            source += f" {join_words[kind]} {named(table)} ON {left} = {right}"
-        agg_exprs = {name: agg.sql() for name, agg in self._aggregates}
-        if count:
-            self._require_no_read_clauses("sql(count=True)", joins=True)
-            parts = [f"SELECT COUNT(*) FROM {source}"]
-            order_terms: tuple[OrderTerm, ...] = ()
-            limit_val: int | None = None
-            offset_val: int | None = None
-        else:
-            self._require_having_grouped()
-            selected = self._require_select("sql")
-            if selected == ("*",) and self._grouped:
-                selected = (*self._group_by, *agg_exprs)
-            cols = ", ".join(
-                f"{agg_exprs[col]} AS {col}" if col in agg_exprs else col
-                for col in selected
+        def find(table: str | QueryTable) -> Source:
+            if isinstance(table, QueryTable):
+                self._require_same_database(table.query)
+                query = table.query._answers("as_table", schemas)
+                return QuerySource(table.name, query)
+            if table not in schemas:
+                raise ValueError(f"Unknown table: {table}")
+            schema = schemas[table]
+            keys = (schema.primary_key, *schema.unique)
+            path = self._db.data_dir / f"{table}.csv"
+            return TableSource(table, schema.columns, keys, path)
+
+        def inner(query: Query) -> Resolved:
+            self._require_same_database(query)
+            return query._resolve(schemas)
+
+        return resolve(self._steps, find(self._table), find, inner)
+
+    def _answers(
+        self, method: str, schemas: dict[str, _TableSchema] | None = None
+    ) -> Resolved:
+        """This query resolved, once it says which columns to answer with."""
+        found = self._resolve(schemas)
+        if not found.chosen:
+            selects = any(isinstance(step, Select) for step in self._steps)
+            where = " after the join" if selects else ""
+            raise ValueError(
+                f"{method}() requires .select(...){where}; "
+                f"pass .select('*') to return all columns"
             )
-            order_terms = self._validate_order_by_shape()
-            limit_val = self._validate_bound("limit", self._limit)
-            offset_val = self._validate_bound("offset", self._offset)
-            parts = [f"SELECT {cols} FROM {source}"]
-
-        def mark(value: Any) -> str:
-            if isinstance(value, Query):
-                value._require_one_column()
-                text, inner_params = value.sql()
-                params.extend(inner_params)
-                return f"({text})"
-            params.append(value)
-            return "?"
-
-        if self._filters:
-            filters = check_shapes(self._filters)
-            parts.append("WHERE " + format_conditions(filters, mark))
-        if self._group_by:
-            parts.append("GROUP BY " + ", ".join(self._group_by))
-        if self._having:
-            having = check_shapes(self._having)
-            parts.append("HAVING " + format_conditions(having, mark, agg_exprs))
-        if order_terms:
-            terms = ", ".join(
-                f"{col} {direction.upper()} NULLS {nulls.upper()}"
-                for col, direction, nulls in order_terms
-            )
-            parts.append("ORDER BY " + terms)
-        if limit_val is not None:
-            parts.append(f"LIMIT {limit_val}")
-        if offset_val is not None:
-            parts.append(f"OFFSET {offset_val}")
-        return " ".join(parts), params
-
-    def _validate_joins_shape(
-        self,
-    ) -> tuple[tuple[str, str | QueryTable, tuple[str, str]], ...]:
-        """Check each join's shape, which needs no disk read."""
-        for _kind, table, on in self._joins:
-            _require_table(table)
-            if not (
-                isinstance(on, tuple)
-                and len(on) == 2
-                and all(isinstance(col, str) for col in on)
-            ):
-                raise TypeError(
-                    "on must be a pair of table.column names, "
-                    "e.g. on=('loans.book_id', 'books.id')"
-                )
-        return self._joins
-
-    def _resolve_sources(self) -> tuple[Source, tuple[Join, ...]]:
-        """Check the tables and queries this one reads from, in the order given.
-
-        A name is in a query once, so a table joins itself only as a query."""
-        schemas = self._db._load_schemas()
-        first = self._resolve_source(self._table, schemas)
-        in_query = {first.name: first}
-        joins: list[Join] = []
-        for kind, table, on in self._validate_joins_shape():
-            source = self._resolve_source(table, schemas)
-            if source.name in in_query:
-                raise ValueError(f"Table is already in the query: {source.name}")
-            left, right = (name.partition(".")[0] for name in on)
-            if left == source.name and right in in_query:
-                inner_col, outer_col = on
-            elif right == source.name and left in in_query:
-                outer_col, inner_col = on
-            else:
-                raise ValueError(
-                    f"on must compare a column of {source.name} with a column of "
-                    f"a table already in the query, each named table.column: "
-                    f"{on[0]} = {on[1]}"
-                )
-            in_query[source.name] = source
-            types: list[str] = []
-            for name in (outer_col, inner_col):
-                owner, _, col = name.partition(".")
-                columns = in_query[owner].columns
-                if col not in columns:
-                    raise unknown_column(name, (f"{owner}.{each}" for each in columns))
-                types.append(columns[col].col_type.name)
-            if not comparable(*types):
-                raise TypeError(
-                    f"Join columns differ in type: {outer_col} is {types[0]} "
-                    f"and {inner_col} is {types[1]}"
-                )
-            joins.append(Join(kind, source, outer_col, inner_col))
-        return first, tuple(joins)
-
-    def _resolve_source(
-        self, table: str | QueryTable, schemas: dict[str, _TableSchema]
-    ) -> Source:
-        _require_table(table)
-        if isinstance(table, QueryTable):
-            self._require_same_database(table.query)
-            return QuerySource(table.name, table.query._plan_read("as_table"))
-        if table not in schemas:
-            raise ValueError(f"Unknown table: {table}")
-        path = self._db.data_dir / f"{table}.csv"
-        return TableSource(table, schemas[table].columns, path)
+        return found
 
     def _require_same_database(self, inner: Query) -> None:
         if inner._db.data_dir != self._db.data_dir:
             raise ValueError("A query inside another must read the same database")
-
-    def _require_qualified(self) -> None:
-        """In a join every table column is named table.column, since two tables
-        can share a column name. Named aggregate outputs stay bare."""
-        if not self._joins:
-            return
-        agg_names = dict(self._aggregates)
-        input_names = (
-            *condition_columns(self._filters),
-            *self._group_by,
-            *(agg.column for _, agg in self._aggregates if agg.column != "*"),
-        )
-        post_names = (
-            *(self._select or ()),
-            *condition_columns(self._having),
-            *(col for col, _, _ in self._order_by),
-        )
-        for name in input_names:
-            if isinstance(name, str) and "." not in name:
-                raise ValueError(
-                    f"Unknown column: {name}; in a join, name each column "
-                    f"as table.column"
-                )
-        for name in post_names:
-            if (
-                isinstance(name, str)
-                and name != "*"
-                and name not in agg_names
-                and "." not in name
-            ):
-                raise ValueError(
-                    f"Unknown column: {name}; in a join, name each column "
-                    f"as table.column"
-                )
 
     def _resolve_catalog(self) -> tuple[dict[str, _TableSchema], _TableSchema]:
         """Every table's schema, and the one written to. A write needs the
@@ -811,222 +729,123 @@ class Query(QueryValue):
             raise ValueError(f"Unknown table: {self._table_name}")
         return schemas, schemas[self._table_name]
 
-    def _resolve(self) -> _TableSchema:
-        return self._resolve_catalog()[1]
-
-    def _require_select(self, method: str) -> tuple[str, ...]:
-        """Check the select's shape, which needs no disk read."""
-        if self._select is None:
-            raise ValueError(
-                f"{method}() requires .select(...); "
-                "pass .select('*') to return all columns"
-            )
-        if not self._select:
-            raise ValueError(
-                "select() requires at least one column (or '*')"
-            )
-        for col in self._select:
-            if not isinstance(col, str):
-                raise TypeError("Column names must be str")
-        if "*" in self._select and len(self._select) > 1:
-            raise ValueError(
-                "select('*') cannot be combined with other columns"
-            )
-        return self._select
-
-    def _resolve_select(
-        self, columns: dict[str, ColumnDef], method: str = "all"
-    ) -> tuple[str, ...]:
-        selected = self._require_select(method)
-        if selected == ("*",):
-            return tuple(columns)
-        seen: set[str] = set()
-        for col in selected:
-            if col not in columns:
-                raise unknown_column(col, columns)
-            if col in seen:
-                raise ValueError(f"Duplicate column in select(): {col}")
-            seen.add(col)
-        return selected
-
-    @property
-    def _grouped(self) -> bool:
-        return bool(self._group_by or self._aggregates)
-
-    def _require_having_grouped(self) -> None:
-        if self._having and not self._grouped:
-            raise ValueError("having() requires group_by() or aggregate()")
-
-    def _output_columns(
-        self, columns: dict[str, ColumnDef]
-    ) -> dict[str, ColumnDef]:
-        """The columns that select, having and order_by can name: every
-        column read, or in a grouped query the group key and the aggregates.
-        A column that is neither holds many values within one group."""
-        self._require_having_grouped()
-        if not self._grouped:
-            return columns
-        for col in self._group_by:
-            if col not in columns:
-                raise unknown_column(col, columns)
-        for name, agg in self._aggregates:
-            if name in self._group_by:
-                raise ValueError(
-                    f"Aggregate name {name!r} collides with group_by() column"
-                )
-            if agg.column != "*" and agg.column not in columns:
-                raise unknown_column(agg.column, columns)
-        output = grouped_columns(columns, self._group_by, self._aggregates)
-        names = (
-            *(self._select or ()),
-            *condition_columns(self._having),
-            *(col for col, _, _ in self._order_by),
-        )
-        for name in names:
-            if isinstance(name, str) and name in columns and name not in output:
-                raise ValueError(
-                    f"Column {name!r} must appear in group_by() or be used "
-                    f"in aggregate()"
-                )
-        return output
-
-    def _require_mutable(self) -> None:
+    def _require_writable(self, method: str, *, where: str | None = None) -> None:
+        """Refuse a table that can't be written to, and a step this write has no use
+        for. where is what to say of a where(), or None for a write that takes it."""
         if isinstance(self._table, QueryTable):
             raise ValueError(f"{self._table.name} is a query; a write needs a table")
         if self._table in SYSTEM_TABLES:
             raise ValueError(f"Cannot modify {self._table} directly")
+        for step in self._steps:
+            if not isinstance(step, Where) or where is not None:
+                more = where if isinstance(step, Where) else ""
+                raise ValueError(
+                    f"{method}() cannot be used with .{step.method}(...){more}"
+                )
 
-    def _require_no_read_clauses(self, method: str, *, joins: bool = False) -> None:
-        """Refuse the clauses a write or a count has no use for. A count
-        passes joins=True, since it can count joined rows."""
-        if self._joins and not joins:
-            raise ValueError(f"{method}() cannot be used with .join(...)")
-        if self._group_by:
-            raise ValueError(f"{method}() cannot be used with .group_by(...)")
-        if self._aggregates:
-            raise ValueError(f"{method}() cannot be used with .aggregate(...)")
-        if self._having:
-            raise ValueError(f"{method}() cannot be used with .having(...)")
-        if self._select is not None:
-            raise ValueError(f"{method}() cannot be used with .select(...)")
-        if self._order_by:
-            raise ValueError(
-                f"{method}() cannot be used with .order_by(...)"
-            )
-        if self._limit is not None:
-            raise ValueError(f"{method}() cannot be used with .limit(...)")
-        if self._offset is not None:
-            raise ValueError(f"{method}() cannot be used with .offset(...)")
+    def _matches(
+        self, method: str, schemas: dict[str, _TableSchema], instead: str
+    ) -> Callable[[Row], bool]:
+        """The test of the rows that this write changes."""
+        steps = [step for step in self._steps if isinstance(step, Where)]
+        if not steps:
+            raise ValueError(f"{method}() requires at least one .where(...); {instead}")
+        refuse_windows(
+            f"where() of {method}()",
+            *operands(tuple(step.condition for step in steps)),
+            fix="Select the keys of those rows in a query, and match them with 'in'",
+        )
+        [op] = self._resolve(schemas).ops
+        assert isinstance(op, Filtered)
+        conditions = with_subqueries(op.conditions, itertools.count(1))
+        return row_test(conditions, op.columns, subqueries_in(conditions))
 
     def _validate_update_values(
         self, schema: _TableSchema, values: dict[str, Any]
-    ) -> tuple[dict[str, CellValue | None], list[_SeenKeys]]:
-        """The checked values, and the keys that they could make repeat."""
-        normalized = self._db._validate(schema.columns, values)
+    ) -> tuple[_Changes, list[_SeenKeys]]:
+        """The new cells of a row, and the keys that they could make repeat."""
         keys = [
             key
             for key in schema.fresh_keys()
-            if any(col in normalized for col in key.columns)
+            if any(col in values for col in key.columns)
         ]
-        return normalized, keys
+        return self._changes(schema.columns, values), keys
 
-    def _require_one_column(self) -> None:
-        if self._select is None or len(self._select) != 1 or "*" in self._select:
-            raise ValueError(
-                'A query inside a condition selects one column, as in .select("id")'
-            )
-
-    def _subquery_planner(self) -> Callable[[str, str, ColumnType, Query], Subquery]:
-        """A function that plans the queries inside this one's conditions."""
-        numbers = itertools.count(1)
-
-        def plan_query(
-            column: str, op: str, col_type: ColumnType, inner: Query
-        ) -> Subquery:
-            inner._require_one_column()
-            self._require_same_database(inner)
-            plan = inner._plan_read("select")
-            [(name, found)] = plan.columns.items()
-            if not comparable(col_type.name, found.col_type.name):
+    def _changes(
+        self, columns: dict[str, ColumnDef], values: dict[str, Any]
+    ) -> _Changes:
+        """The new cells of a row: values, and what is worked out from the row as it
+        was, so that two columns can swap."""
+        validate = self._db._validate
+        given = {c: v for c, v in values.items() if not isinstance(v, Computed)}
+        cells = validate(columns, given)
+        reads: dict[str, Callable[[Row], Any]] = {}
+        for name, item in values.items():
+            if not isinstance(item, Computed):
+                continue
+            refuse_windows("update()", item)
+            if name not in columns:
+                raise unknown_column(name, columns)
+            column, answer = columns[name], expression_def(item, columns)
+            if answer.col_type != column.col_type:
                 raise TypeError(
-                    f"{column} is {col_type.name} and the query's {name} is "
-                    f"{found.col_type.name}"
+                    f"{name} is {column.col_type.name} and {item!r} is "
+                    f"{answer.col_type.name}"
                 )
-            if op == "not in" and found.nullable:
-                grouped = name in dict(inner._aggregates)
-                clause = "having" if grouped else "where"
-                raise ValueError(
-                    f"{column} 'not in' a query whose {name} can be NULL: one NULL "
-                    f"and no row would match. Add .{clause}({name!r}, 'is not', None) "
-                    f"to that query"
-                )
-            return Subquery(plan, next(numbers), column, op)
-
-        return plan_query
-
-    def _plan_read(
-        self, method: str, *, limit_override: int | None = None
-    ) -> Project:
-        source, joins = self._resolve_sources()
-        self._require_qualified()
-        columns = joined_columns(source, joins)
-        plan_query = self._subquery_planner()
-        filters = check_conditions(self._filters, columns, plan_query)
-        output = self._output_columns(columns)
-        having = check_conditions(self._having, output, plan_query)
-        selected = self._resolve_select(output, method)
-        order_terms = self._validate_order_by(output)
-        limit_val = self._validate_bound("limit", self._limit)
-        offset_val = self._validate_bound("offset", self._offset)
-        if limit_override is not None:
-            limit_val = (
-                limit_override
-                if limit_val is None
-                else min(limit_val, limit_override)
-            )
-        return build_plan(
-            source=source,
-            selected=selected,
-            filters=filters,
-            order_by=order_terms,
-            offset=offset_val,
-            limit=limit_val,
-            joins=joins,
-            group_by=self._group_by,
-            aggregates=self._aggregates,
-            having=having,
+            reads[name] = reader(item, columns)
+        if not reads:
+            return _Changes(tuple(values), lambda _row: cells)
+        return _Changes(
+            tuple(values),
+            lambda row: cells
+            | validate(columns, {name: read(row) for name, read in reads.items()}),
         )
 
-    def _plan_count(self, method: str) -> PlanNode:
-        self._require_no_read_clauses(method, joins=True)
-        source, joins = self._resolve_sources()
-        self._require_qualified()
-        columns = joined_columns(source, joins)
-        filters = check_conditions(self._filters, columns, self._subquery_planner())
-        return build_count_plan(
-            source=source,
-            filters=filters,
-            joins=joins,
-        )
-
+    @written('insert(id=5, title="Emma"). For rows in dicts, insert_many([{...}])')
     def insert(self, /, **values: Any) -> Row:
-        self._require_mutable()
-        self._require_no_read_clauses("insert")
-        if self._filters:
-            raise ValueError("insert() cannot be used with .where(...)")
+        self._require_writable("insert", where="")
         schemas, schema = self._resolve_catalog()
         row = self._db._prepare_row(schema, values)
         [row] = self._db._check_and_fill(schemas, self._table_name, [row])
         append_csv_rows(self._table_path(), [_encode_row(schema.columns, row)])
         return row
 
+    def upsert(self, key: str | tuple[str, ...], /, **values: Any) -> Row:
+        """Update the row that has this key, or insert it when there is none,
+        as in authors.upsert("name", name="Han Kang"). Returns the row."""
+        self._require_writable("upsert", where="")
+        _, schema = self._resolve_catalog()
+        columns = self._declared_key(schema, key)
+        # checked whole, so it can't work only on the days the row is there
+        row = self._db._prepare_row(schema, values)
+        same = self
+        for col in columns:
+            if values.get(col) is None:
+                raise ValueError(f"upsert() finds a row by {col}, so it needs a value")
+            same = same.where(col, "=", row[col])
+        found: Row | None = same.select("*").first()
+        if found is None:
+            return self.insert(**values)
+        changes = {col: value for col, value in values.items() if col not in columns}
+        if changes:
+            same.update(**changes)
+        return found | {col: row[col] for col in changes}
+
+    def _declared_key(
+        self, schema: _TableSchema, key: str | tuple[str, ...]
+    ) -> tuple[str, ...]:
+        """The key as a tuple, when the table says no two rows share it."""
+        columns = (key,) if isinstance(key, str) else key
+        declared = (schema.primary_key, *schema.unique)
+        if isinstance(columns, tuple) and sorted(columns) in map(sorted, declared):
+            return columns
+        shown = ", ".join(repr(k[0] if len(k) == 1 else k) for k in declared)
+        raise ValueError(
+            f"upsert() needs a key of {self._table_name}, not {key!r} (keys: {shown})"
+        )
+
     def insert_many(self, rows: Iterable[dict[str, Any]]) -> int:
-        self._require_mutable()
-        self._require_no_read_clauses("insert_many")
-        if self._filters:
-            raise ValueError(
-                "insert_many() cannot be used with .where(...)"
-            )
+        self._require_writable("insert_many", where="")
         if isinstance(rows, (str, bytes, dict)):
             raise TypeError("rows must be an iterable of row dicts")
         schemas, schema = self._resolve_catalog()
@@ -1046,33 +865,27 @@ class Query(QueryValue):
 
     def copy_from_csv(self, path: str | Path) -> int:
         """Bulk-load rows from a CSV file using PostgreSQL COPY ... CSV rules."""
-        self._require_mutable()
-        self._require_no_read_clauses("copy_from_csv")
-        if self._filters:
-            raise ValueError(
-                "copy_from_csv() cannot be used with .where(...)"
-            )
+        self._require_writable("copy_from_csv", where="")
         if not isinstance(path, (str, Path)):
             raise TypeError("path must be str or Path")
         csv_path = Path(path)
-        schema = self._resolve()
+        _, schema = self._resolve_catalog()
         with open(csv_path, newline="", encoding="utf-8") as f:
             parsed = read_csv_import(f, csv_path.name, schema.columns)
         return self.insert_many(parsed)
 
     def all(self) -> list[Row]:
-        plan = self._plan_read("all")
-        return execute_plan(plan)
+        return execute_plan(plan_rows(self._answers("all")))
 
     def first(self) -> Row | None:
-        """Return the first row produced by the plan (LIMIT 1), or None."""
-        plan = self._plan_read("first", limit_override=1)
-        rows = execute_plan(plan)
+        """Return the first row, or None when there is none."""
+        first = self._then(TakeRows(1, method="first"))
+        rows = execute_plan(plan_rows(first._answers("first")))
         return rows[0] if rows else None
 
     def count(self) -> int:
-        plan = self._plan_count("count")
-        [row] = execute_plan(plan)
+        """How many rows this query has, which needs no select()."""
+        [row] = execute_plan(plan_count(self._resolve()))
         count = row["count"]
         assert isinstance(count, int)
         return count
@@ -1084,93 +897,56 @@ class Query(QueryValue):
 
         Without analyze, no table's own file is opened."""
         plan = (
-            self._plan_count("explain(count=True)")
+            plan_count(self._resolve())
             if count
-            else self._plan_read("explain")
+            else plan_rows(self._answers("explain"))
         )
         if analyze:
             plan = wrap_analyze(plan)
             execute_plan(plan)
         return format_plan(plan)
 
+    @written('update(title="Emma")')
     def update(self, /, **values: Any) -> int:
-        self._require_mutable()
-        self._require_no_read_clauses("update")
-        if not self._filters:
-            raise ValueError(
-                "update() requires at least one .where(...); "
-                "use .update_all(...) to update every row"
-            )
+        self._require_writable("update")
         if not values:
             raise ValueError("update() requires at least one column value")
         schemas, schema = self._resolve_catalog()
-        filters = check_conditions(
-            self._filters, schema.columns, self._subquery_planner()
-        )
-        normalized, keys = self._validate_update_values(schema, values)
+        instead = "use .update_all(...) to update every row"
+        matches = self._matches("update", schemas, instead)
+        changes, keys = self._validate_update_values(schema, values)
         return self._db._update_or_delete(
-            schemas,
-            self._table_name,
-            row_test(filters, schema.columns, subqueries_in(filters)),
-            normalized,
-            keys,
+            schemas, self._table_name, matches, changes, keys
         )
 
     def update_all(self, /, **values: Any) -> int:
-        self._require_mutable()
-        self._require_no_read_clauses("update_all")
-        if self._filters:
-            raise ValueError(
-                "update_all() cannot be used with .where(...); "
-                "use .update(...) instead"
-            )
+        self._require_writable("update_all", where="; use .update(...) instead")
         if not values:
-            raise ValueError(
-                "update_all() requires at least one column value"
-            )
+            raise ValueError("update_all() requires at least one column value")
         schemas, schema = self._resolve_catalog()
-        normalized, keys = self._validate_update_values(schema, values)
+        changes, keys = self._validate_update_values(schema, values)
         return self._db._update_or_delete(
-            schemas,
-            self._table_name,
-            lambda _row: True,
-            normalized,
-            keys,
+            schemas, self._table_name, lambda _row: True, changes, keys
         )
 
     def delete(self) -> int:
-        self._require_mutable()
-        self._require_no_read_clauses("delete")
-        if not self._filters:
-            raise ValueError(
-                "delete() requires at least one .where(...); "
-                "use .delete_all() to delete every row"
-            )
-        schemas, schema = self._resolve_catalog()
-        filters = check_conditions(
-            self._filters, schema.columns, self._subquery_planner()
-        )
-        return self._db._update_or_delete(
-            schemas,
-            self._table_name,
-            row_test(filters, schema.columns, subqueries_in(filters)),
-        )
+        self._require_writable("delete")
+        schemas, _ = self._resolve_catalog()
+        instead = "use .delete_all() to delete every row"
+        matches = self._matches("delete", schemas, instead)
+        return self._db._update_or_delete(schemas, self._table_name, matches)
 
     def delete_all(self) -> int:
-        self._require_mutable()
-        self._require_no_read_clauses("delete_all")
-        if self._filters:
-            raise ValueError(
-                "delete_all() cannot be used with .where(...); "
-                "use .delete() instead"
-            )
-        schemas, _schema = self._resolve_catalog()
+        self._require_writable("delete_all", where="; use .delete() instead")
+        schemas, _ = self._resolve_catalog()
         return self._db._update_or_delete(
             schemas, self._table_name, lambda _row: True
         )
 
 
-class BIDBMS:
+class BIDBMS(Explained):
+    _kind = "BIDBMS"
+
     def __init__(self, data_dir: str | Path) -> None:
         self.data_dir = Path(data_dir)
 
@@ -1268,7 +1044,7 @@ class BIDBMS:
             and not col_def.has_static_default
         ]
         if missing:
-            raise ValueError(f"Missing columns: {missing}")
+            raise ValueError(f"Missing columns: {missing}. {COLUMN_TYPES}")
         row: Row = {}
         for col, col_def in schema.columns.items():
             if col in normalized:
@@ -1389,11 +1165,11 @@ class BIDBMS:
         schemas: dict[str, _TableSchema],
         table: str,
         matches: Callable[[Row], bool],
-        updates: dict[str, CellValue | None] | None = None,
+        changes: _Changes | None = None,
         keys: Iterable[_SeenKeys] = (),
     ) -> int:
-        """Rewrite a table with its matching rows updated, or deleted when
-        updates is None. A refused write leaves the table as it was."""
+        """Rewrite a table with its matching rows changed, or deleted when
+        changes is None. A refused write leaves the table as it was."""
         schema = schemas[table]
         referenced = any(
             fk.ref_table == table
@@ -1401,16 +1177,25 @@ class BIDBMS:
             for fk in other.foreign_keys
         )
         released: set[CellValue | None] = set()
+        changed = changes.columns if changes else ()
+        # dicts for sets, so the first value refused is the first one read
+        pointed: dict[str, dict[CellValue | None, None]] = {
+            fk.column: {} for fk in schema.foreign_keys if fk.column in changed
+        }
 
         def on_change(old: Row, new: Row | None) -> None:
-            # a foreign key only ever points at a single-column primary key
-            [key] = schema.primary_key
-            if new is None or new[key] != old[key]:
-                released.add(old[key])
+            if referenced:
+                # a foreign key only ever points at a single-column primary key
+                [key] = schema.primary_key
+                if new is None or new[key] != old[key]:
+                    released.add(old[key])
+            if new is not None:
+                for col, values in pointed.items():
+                    values[new[col]] = None
 
-        def before_replace(count: int) -> None:
-            if count and updates:
-                self._check_referenced(schemas, table, [updates])
+        def before_replace(_count: int) -> None:
+            rows: list[Row] = [{c: v} for c, values in pointed.items() for v in values]
+            self._check_referenced(schemas, table, rows)
             self._check_referencing(schemas, table, released)
 
         return self._rewrite(
@@ -1418,9 +1203,9 @@ class BIDBMS:
             self.data_dir / f"{table}.csv",
             schema.columns,
             matches,
-            updates,
+            changes.of if changes else None,
             keys,
-            on_change if referenced else None,
+            on_change if referenced or pointed else None,
             before_replace,
         )
 
@@ -1444,10 +1229,7 @@ class BIDBMS:
             self.data_dir / f"{SEQUENCES}.csv",
             SEQUENCE_COLUMNS,
             lambda row: row["name"] == name,
-            {
-                "last_value": last_value,
-                "is_called": is_called,
-            },
+            lambda _row: {"last_value": last_value, "is_called": is_called},
         )
 
     def _scan(
@@ -1467,7 +1249,7 @@ class BIDBMS:
         path: Path,
         columns: dict[str, ColumnDef],
         matches: Callable[[Row], bool],
-        updates: dict[str, CellValue | None] | None = None,
+        changes: Callable[[Row], Row] | None = None,
         keys: Iterable[_SeenKeys] = (),
         on_change: Callable[[Row, Row | None], None] | None = None,
         before_replace: Callable[[int], None] | None = None,
@@ -1493,7 +1275,7 @@ class BIDBMS:
                     row = old
                     if matches(old):
                         count += 1
-                        changed = None if updates is None else {**old, **updates}
+                        changed = None if changes is None else {**old, **changes(old)}
                         if on_change is not None:
                             on_change(old, changed)
                         if changed is None:
@@ -1548,6 +1330,7 @@ class BIDBMS:
     def sequence(self, name: str) -> Sequence:
         return Sequence(self, name)
 
+    @written(CREATE_TABLE)
     def create_table(
         self,
         table: str,
@@ -1558,6 +1341,8 @@ class BIDBMS:
         foreign_keys: dict[str, tuple[str, str]] | None = None,
     ) -> None:
         _validate_name("table", table)
+        if not isinstance(columns, dict):
+            raise TypeError(f"Columns are a dict, by name. Write {CREATE_TABLE}")
         if not columns:
             raise ValueError("A table needs at least one column")
         resolved = _resolve_columns(columns)
@@ -1634,4 +1419,5 @@ class BIDBMS:
         )
 
     def table(self, table: str | QueryTable) -> Query:
+        _require_table(table)
         return Query(self, table)

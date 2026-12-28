@@ -4,10 +4,10 @@ db = BIDBMS("../data")
 authors = db.table("authors")
 books = db.table("books")
 copies = db.table("copies")
-friends = db.table("friends")
 loans = db.table("loans")
 reads = db.table("reads")
 reviews = db.table("reviews")
+users = db.table("users")
 
 # 1. Finished reads per author (at least 2 finished reads): WHERE + GROUP BY + HAVING
 finished_reads_by_author = (
@@ -20,15 +20,14 @@ finished_reads_by_author = (
         total_pages=fn.sum("reads.pages_read"),
         avg_pages=fn.avg("reads.pages_read"),
     )
-    .having("finished_reads", ">=", 2)
+    .where("finished_reads", ">=", 2)
     .order_by("finished_reads", "desc")
     .order_by("total_pages", "desc")
-    .select("authors.name", "finished_reads", "total_pages", "avg_pages")
 )
 print("Finished reads per author (at least 2 finished reads):")
 for row in finished_reads_by_author.all():
     print(
-        f"  - {row['authors.name']}: {row['finished_reads']} reads, "
+        f"  - {row['name']}: {row['finished_reads']} reads, "
         f"{row['total_pages']} pages (avg {row['avg_pages']:.1f})"
     )
 
@@ -41,15 +40,14 @@ shelf_by_author = (
         distinct_books=fn.count_distinct("books.id"),
         total_copies=fn.count("copies.id"),
     )
-    .having("distinct_books", ">=", 2)
+    .where("distinct_books", ">=", 2)
     .order_by("distinct_books", "desc")
     .order_by("authors.name")
-    .select("authors.name", "distinct_books", "total_copies")
 )
 print("\nAuthors with at least 2 books (copies vs. distinct books):")
 for row in shelf_by_author.all():
     print(
-        f"  - {row['authors.name']}: {row['distinct_books']} books, "
+        f"  - {row['name']}: {row['distinct_books']} books, "
         f"{row['total_copies']} copies"
     )
 
@@ -62,15 +60,14 @@ pages_by_author = (
         total_pages=fn.sum("books.pages"),
         avg_pages=fn.avg("books.pages"),
     )
-    .having("book_count", ">=", 2)
+    .where("book_count", ">=", 2)
     .order_by("total_pages", "desc")
     .order_by("authors.name")
-    .select("authors.name", "book_count", "total_pages", "avg_pages")
 )
 print("\nPages per multi-book author:")
 for row in pages_by_author.all():
     print(
-        f"  - {row['authors.name']}: {row['book_count']} books, "
+        f"  - {row['name']}: {row['book_count']} books, "
         f"{row['total_pages']} pages (avg {row['avg_pages']:.1f})"
     )
 
@@ -87,15 +84,6 @@ reads_by_status = (
     )
     .order_by("attempts", "desc")
     .order_by("status")
-    .select(
-        "status",
-        "attempts",
-        "finishes",
-        "total_pages",
-        "avg_pages",
-        "min_pages",
-        "max_pages",
-    )
 )
 print("\nReading log by status:")
 for row in reads_by_status.all():
@@ -105,10 +93,10 @@ for row in reads_by_status.all():
         f"(avg {row['avg_pages']:.1f}, range {row['min_pages']}..{row['max_pages']})"
     )
 
-# 5. Lending summary per friend (LEFT JOIN: COUNT(loans.id) vs COUNT(*))
-loans_by_friend = (
-    friends.left_join("loans", on=("friends.id", "loans.friend_id"))
-    .group_by("friends.id", "friends.name")
+# 5. Lending summary per person (LEFT JOIN: COUNT(loans.id) vs COUNT(*))
+loans_by_user = (
+    users.left_join("loans", on=("users.id", "loans.user_id"))
+    .group_by("users.id", "users.name")
     .aggregate(
         total_loans=fn.count("loans.id"),
         row_count=fn.count(),
@@ -116,35 +104,24 @@ loans_by_friend = (
         last_lent=fn.max("loans.lent_at"),
     )
     .order_by("total_loans", "desc")
-    .order_by("friends.name")
-    .select(
-        "friends.name",
-        "total_loans",
-        "row_count",
-        "returned",
-        "last_lent",
-    )
+    .order_by("users.name")
 )
-print("\nLoans per friend (COUNT(loans.id) vs COUNT(*)):")
-for row in loans_by_friend.all():
+print("\nLoans per person (COUNT(loans.id) vs COUNT(*)):")
+for row in loans_by_user.all():
     print(
-        f"  - {row['friends.name']:5s}: loans={row['total_loans']} "
+        f"  - {row['name']:5s}: loans={row['total_loans']} "
         f"(COUNT(*)={row['row_count']}), returned={row['returned']}, "
         f"last_lent={row['last_lent']}"
     )
 
 # 6. Whole-table aggregate on reviews (NULL ratings on DNF notes are skipped)
-review_totals = (
-    reviews.aggregate(
-        total_reviews=fn.count(),
-        rated=fn.count("rating"),
-        avg_rating=fn.avg("rating"),
-        min_rating=fn.min("rating"),
-        max_rating=fn.max("rating"),
-    )
-    .select("*")
-    .first()
-)
+review_totals = reviews.aggregate(
+    total_reviews=fn.count(),
+    rated=fn.count("rating"),
+    avg_rating=fn.avg("rating"),
+    min_rating=fn.min("rating"),
+    max_rating=fn.max("rating"),
+).first()
 assert review_totals is not None
 print(
     f"\nReviews: {review_totals['total_reviews']} total, "
@@ -164,13 +141,12 @@ reads_by_book = (
     )
     .order_by("attempts", "desc")
     .order_by("books.title")
-    .select("books.title", "attempts", "finishes", "pages_read")
 )
 print("\nReads per book (re-reads, DNFs, and unread):")
 for row in reads_by_book.all():
     pages = row["pages_read"] or 0
     print(
-        f"  - {row['books.title']}: {row['attempts']} attempts, "
+        f"  - {row['title']}: {row['attempts']} attempts, "
         f"{row['finishes']} finished, {pages} pages read"
     )
 
@@ -189,7 +165,7 @@ found = (
 )
 print(f"\nBooks with {word!r} in the title or the author's name:")
 for row in found.all():
-    print(f"  - {row['books.title']}, by {row['authors.name']}")
+    print(f"  - {row['title']}, by {row['name']}")
 
 # 9. Copies on the shelf: the ones no open loan holds (a subquery as a list)
 lent_out = loans.where("returned_at", "is", None).select("copy_id")
@@ -197,7 +173,7 @@ on_the_shelf = copies.where("id", "not in", lent_out)
 print(f"\nOn the shelf: {on_the_shelf.count()} of {copies.count()} copies")
 
 # 10. Books longer than the average one (a subquery as one value)
-average_length = books.aggregate(average=fn.avg("pages")).select("average")
+average_length = books.aggregate(average=fn.avg("pages"))
 longer = books.where("pages", ">", average_length).order_by("pages", "desc")
 print("\nBooks longer than average:")
 for row in longer.select("title", "pages").all():
@@ -207,7 +183,6 @@ for row in longer.select("title", "pages").all():
 per_author = (
     books.group_by("author_id")
     .aggregate(average=fn.avg("pages"))
-    .select("author_id", "average")
     .as_table("per_author")
 )
 longer_than_usual = (
@@ -219,19 +194,18 @@ longer_than_usual = (
 print("\nBooks longer than their author's average:")
 for row in longer_than_usual.all():
     print(
-        f"  - {row['books.title']}: {row['books.pages']} pages "
-        f"(average {row['per_author.average']:.1f})"
+        f"  - {row['title']}: {row['pages']} pages "
+        f"(average {row['average']:.1f})"
     )
 
-# 12. Loans per friend on average, counting friends with none (an average of counts)
+# 12. Loans per person on average, counting people with none (an average of counts)
 average_loans = (
-    db.table(loans_by_friend.select("total_loans").as_table("per_friend"))
+    db.table(loans_by_user.as_table("per_person"))
     .aggregate(average=fn.avg("total_loans"))
-    .select("average")
     .first()
 )
 assert average_loans is not None
-print(f"\nLoans per friend: {average_loans['average']:.2f} on average")
+print(f"\nLoans per person: {average_loans['average']:.2f} on average")
 
 print("\nQuery plan (EXPLAIN ANALYZE):")
 print(finished_reads_by_author.explain(analyze=True))

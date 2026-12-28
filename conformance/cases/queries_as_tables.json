@@ -87,7 +87,7 @@
     {"read": {"table": "friends", "select": ["friends.name", "open.n"], "order_by": [["friends.id"], ["open.friend_id"]],
               "with": {"open": {"table": "loans", "where": [["returned_at", "is", null]], "group_by": ["friend_id"], "aggregate": {"n": ["count", "*"]}, "select": ["friend_id", "n"]}},
               "joins": [{"table": "open", "on": ["friends.id", "open.friend_id"], "kind": "left"}]}},
-    {"read": {"table": "early", "select": ["early.id", "late.id"], "order_by": [["early.id"], ["late.id"]],
+    {"read": {"table": "early", "select": ["early.id", {"late": "late.id"}], "order_by": [["early.id"], ["late.id"]],
               "with": {"early": {"table": "loans", "where": [["id", "<", 4]], "select": ["id"]}, "late": {"table": "loans", "where": [["id", ">", 2]], "select": ["id"]}},
               "joins": [{"table": "late", "on": ["early.id", "late.id"], "kind": "full"}]}}]},
   {"name": "a_query_of_a_query",

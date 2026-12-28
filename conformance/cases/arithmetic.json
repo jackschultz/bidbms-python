@@ -1,0 +1,143 @@
+{"tables": [
+  {"name": "books", "primary_key": ["id"], "columns": [
+    {"name": "id", "type": "int"},
+    {"name": "title", "type": "text"},
+    {"name": "year", "type": "int"},
+    {"name": "pages", "type": "int"},
+    {"name": "rating", "type": "decimal", "nullable": true}]},
+  {"name": "copies", "primary_key": ["id"], "foreign_keys": {"book_id": ["books", "id"]}, "columns": [
+    {"name": "id", "type": "int"},
+    {"name": "book_id", "type": "int"},
+    {"name": "wanted_id", "type": "int"},
+    {"name": "lent_at", "type": "date"},
+    {"name": "returned_at", "type": "date", "nullable": true}]}],
+ "rows": {
+  "books": [
+    [1, "Lonesome Dove", 1985, 843, "4.85"],
+    [2, "The Last Picture Show", 1966, 280, "3.5"],
+    [3, "Kafka on the Shore", 2002, 467, "4.5"],
+    [4, "The Morning Star", 2020, 666, null]],
+  "copies": [
+    [1, 1, 2, "2026-08-05", "2026-08-29"],
+    [2, 3, 1, "2026-09-10", "2026-09-25"],
+    [3, 3, 9, "2026-11-28", null],
+    [4, 4, 4, "2024-02-28", "2024-03-01"]]},
+ "cases": [
+  {"name": "a_column_and_a_number",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"more": ["pages", "+", 1]}, {"less": ["pages", "-", 1]}, {"twice": ["pages", "*", 2]}], "order_by": [["id"]]}}]},
+  {"name": "a_number_and_a_column",
+   "about": "How old each book is.",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"age": [2026, "-", "year"]}], "order_by": [["id"]]}}]},
+  {"name": "an_int_divided_by_an_int_keeps_its_fraction",
+   "about": "843 / 2 is 421.5 here. In PostgreSQL it is 421, so the suite and sql() both write 1. into the division.",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"half": ["pages", "/", 2]}, {"third": ["pages", "/", 3]}, {"pages_a_year": ["pages", "/", "year"]}], "order_by": [["id"]]}}]},
+  {"name": "an_int_and_a_decimal_make_a_decimal",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"twice": ["rating", "*", 2]}, {"score": ["pages", "*", "rating"]}, {"left": [5, "-", "rating"]}, {"half": ["rating", "/", {"decimal": "0.5"}]}], "order_by": [["id"]]}}]},
+  {"name": "decimals_keep_every_digit",
+   "tables": [{"name": "sums", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "a", "type": "decimal"}, {"name": "b", "type": "decimal"}]}],
+   "rows": {"sums": [[1, "0.1", "0.2"], [2, "12345678901234567890.123456789", "-9.87654321"], [3, "-1", "3"], [4, "1", "0.00000003"]]},
+   "steps": [
+    {"read": {"table": "sums", "select": ["id", {"plus": ["a", "+", "b"]}, {"minus": ["a", "-", "b"]}, {"times": ["a", "*", "b"]}, {"by": ["a", "/", "b"]}], "order_by": [["id"]]}}]},
+  {"name": "floats_with_floats",
+   "tables": [{"name": "sums", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "a", "type": "float"}, {"name": "b", "type": "float"}]}],
+   "rows": {"sums": [[1, 0.1, 0.2], [2, 1e300, 3.0], [3, -2.5, 0.75]]},
+   "steps": [
+    {"read": {"table": "sums", "select": ["id", {"plus": ["a", "+", "b"]}, {"minus": ["a", "-", "b"]}, {"times": ["a", "*", {"float": 0.5}]}, {"by": ["a", "/", "b"]}], "order_by": [["id"]]}}]},
+  {"name": "arithmetic_with_null_is_null",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"more": ["rating", "+", 1]}], "where": [["id", "=", 4]]}},
+    {"read": {"table": "books", "select": ["title"], "where": [[["rating", "+", 1], "is", null]]}}]},
+  {"name": "arithmetic_inside_arithmetic",
+   "about": "(pages + 1) * 2 and pages + 1 * 2 are different numbers, so the printed SQL needs its brackets.",
+   "steps": [
+    {"read": {"table": "books", "select": ["id", {"a": [["pages", "+", 1], "*", 2]}, {"b": ["pages", "+", ["id", "*", 2]]}, {"c": [["pages", "-", "year"], "-", ["id", "-", 1]]}, {"d": [["pages", "+", 1], "/", ["id", "+", 1]]}], "order_by": [["id"]]}}]},
+  {"name": "the_days_between_two_dates",
+   "about": "2024 has a February 29, so the last one is 2 days.",
+   "steps": [
+    {"read": {"table": "copies", "select": ["id", {"days": ["returned_at", "-", "lent_at"]}], "order_by": [["id"]]}}]},
+  {"name": "a_date_and_a_number_of_days",
+   "steps": [
+    {"read": {"table": "copies", "select": ["id", {"due": ["lent_at", "+", 30]}, {"also_due": [30, "+", "lent_at"]}, {"asked": ["lent_at", "-", 7]}, {"left": [{"date": "2026-12-21"}, "-", "lent_at"]}], "order_by": [["id"]]}}]},
+  {"name": "filter_by_arithmetic",
+   "steps": [
+    {"read": {"table": "copies", "select": ["id"], "where": [[["returned_at", "-", "lent_at"], ">", 14]], "order_by": [["id"]]}},
+    {"read": {"table": "copies", "select": ["id"], "where": [["returned_at", ">", {"call": ["lent_at", "+", 20]}]], "order_by": [["id"]]}},
+    {"read": {"table": "books", "select": ["title"], "where": [[["pages", "/", 2], "in", ["421.5", "140"]]], "order_by": [["id"]]}}]},
+  {"name": "a_function_of_arithmetic",
+   "steps": [
+    {"read": {"table": "copies", "select": ["id", {"due": ["month", ["lent_at", "+", 30]]}, {"next_year": [["year", "lent_at"], "+", 1]}], "order_by": [["id"]]}}]},
+  {"name": "totals_of_arithmetic",
+   "steps": [
+    {"read": {"table": "copies", "aggregate": {"days": ["sum", ["returned_at", "-", "lent_at"]], "longest": ["max", ["returned_at", "-", "lent_at"]]}}}]},
+  {"name": "arithmetic_between_totals",
+   "about": "A group's own name can be part of more arithmetic, and so can its totals.",
+   "steps": [
+    {"read": {"table": "books", "group_by": [{"old": [2026, "-", "year"]}], "aggregate": {"n": ["count", "*"], "pages": ["sum", "pages"]}, "select": ["old", {"each": ["pages", "/", "n"]}, {"doubled": ["old", "*", 2]}], "having": [[["pages", "+", "n"], ">", 300]], "order_by": [["old"]]}}]},
+  {"name": "group_by_arithmetic",
+   "steps": [
+    {"read": {"table": "copies", "group_by": [{"days": ["returned_at", "-", "lent_at"]}], "aggregate": {"n": ["count", "*"]}, "order_by": [["days"]]}}]},
+  {"name": "sort_by_arithmetic",
+   "steps": [
+    {"read": {"table": "books", "select": ["title"], "order_by": [[[1000, "-", "pages"], "desc"], ["id"]], "limit": 2}},
+    {"read": {"table": "books", "select": ["title", {"age": [2026, "-", "year"]}], "order_by": [["age"]]}}]},
+  {"name": "division_by_zero_is_refused",
+   "steps": [
+    {"read": {"table": "books", "select": [{"none": ["pages", "/", 0]}]}},
+    {"read": {"table": "books", "select": [{"none": ["rating", "/", ["id", "-", 1]]}]}}]},
+  {"name": "division_by_zero_in_a_float",
+   "tables": [{"name": "sums", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "a", "type": "float"}]}],
+   "rows": {"sums": [[1, 0.0]]},
+   "steps": [
+    {"read": {"table": "sums", "select": [{"none": [{"float": 1.0}, "/", "a"]}]}}]},
+  {"name": "an_answer_too_large_for_its_type_is_refused",
+   "tables": [{"name": "large", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "a", "type": "float"}]}],
+   "rows": {"large": [[9223372036854775807, 1e308]]},
+   "steps": [
+    {"read": {"table": "large", "select": [{"more": ["id", "+", 1]}]}},
+    {"read": {"table": "large", "select": [{"more": ["a", "*", {"float": 10.0}]}]}}]},
+  {"name": "a_float_too_small_to_hold_is_zero",
+   "shows": ["float-underflow"],
+   "tables": [{"name": "small", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "a", "type": "float"}]}],
+   "rows": {"small": [[1, 5e-324]]},
+   "steps": [
+    {"read": {"table": "small", "select": [{"less": ["a", "*", {"float": 0.1}]}]}}]},
+  {"name": "add_to_a_column",
+   "steps": [
+    {"update": {"table": "books", "values": {"pages": {"call": ["pages", "+", 1]}}, "where": [["id", "=", 1]]}},
+    {"update": {"table": "books", "values": {"rating": {"call": ["rating", "-", {"decimal": "0.25"}]}}}}]},
+  {"name": "an_update_reads_the_row_as_it_was",
+   "about": "Both sides are read before either is written, so two columns can swap.",
+   "steps": [
+    {"update": {"table": "books", "values": {"year": {"col": "pages"}, "pages": {"col": "year"}}}}]},
+  {"name": "an_update_that_gives_null_where_none_is_allowed",
+   "steps": [
+    {"update": {"table": "copies", "values": {"lent_at": {"call": ["returned_at", "+", 1]}}}}]},
+  {"name": "an_update_that_points_at_no_row",
+   "about": "Copy 3 wants book 9, and there is no book 9.",
+   "steps": [
+    {"update": {"table": "copies", "values": {"book_id": {"col": "wanted_id"}}}},
+    {"update": {"table": "copies", "values": {"book_id": {"col": "wanted_id"}}, "where": [["id", "!=", 3]]}}]},
+  {"name": "an_update_of_a_key_from_itself",
+   "about": "Adding 100 leaves every key different, and multiplying by 0 leaves them all the same.",
+   "steps": [
+    {"update": {"table": "copies", "values": {"id": {"call": ["id", "+", 100]}}}},
+    {"update": {"table": "copies", "values": {"id": {"call": ["id", "*", 0]}}}}]},
+  {"name": "an_update_that_shifts_a_key_by_one",
+   "about": "Copy 1 becomes 2 while there is still a 2. No two rows are the same once every row has changed.",
+   "shows": ["update-shifts-a-key"],
+   "steps": [
+    {"update": {"table": "copies", "values": {"id": {"call": ["id", "+", 1]}}}}]},
+  {"name": "name_a_column",
+   "steps": [
+    {"read": {"table": "books", "select": ["id", {"book": "title"}], "order_by": [["book"]]}},
+    {"read": {"table": "copies", "joins": [{"table": "books", "on": ["copies.book_id", "books.id"]}], "select": [{"title": "books.title"}, {"id": "copies.id"}], "order_by": [["copies.id"]]}},
+    {"read": {"table": "copies", "joins": [{"table": "books", "on": ["copies.book_id", "books.id"]}], "group_by": [{"title": "books.title"}], "aggregate": {"n": ["count", "*"]}, "order_by": [["title"]]}}]},
+  {"name": "swap_the_names_of_two_columns",
+   "about": "The order is by the name that select gives, so by id.",
+   "steps": [
+    {"read": {"table": "books", "select": [{"year": "id"}, {"id": "year"}], "order_by": [["year", "desc"]]}}]}
+ ]}

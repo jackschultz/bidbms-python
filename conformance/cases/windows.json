@@ -1,0 +1,191 @@
+{"tables": [
+  {"name": "books", "primary_key": ["id"], "columns": [
+    {"name": "id", "type": "int"},
+    {"name": "title", "type": "text"},
+    {"name": "author", "type": "text"},
+    {"name": "pages", "type": "int"}]},
+  {"name": "reads", "primary_key": ["id"], "foreign_keys": {"book_id": ["books", "id"]}, "columns": [
+    {"name": "id", "type": "int"},
+    {"name": "book_id", "type": "int"},
+    {"name": "finished_at", "type": "date", "nullable": true},
+    {"name": "shelf", "type": "text", "nullable": true}]}],
+ "rows": {
+  "books": [
+    [1, "Lonesome Dove", "Larry McMurtry", 843],
+    [2, "The Last Picture Show", "Larry McMurtry", 280],
+    [3, "Kafka on the Shore", "Haruki Murakami", 467],
+    [4, "Norwegian Wood", "Haruki Murakami", 296],
+    [5, "After Dark", "Haruki Murakami", 296],
+    [6, "The Morning Star", "Karl Ove Knausgård", 666]],
+  "reads": [
+    [1, 1, "2021-09-06", "A"],
+    [2, 1, "2023-07-02", "A"],
+    [3, 6, "2023-08-24", "B"],
+    [4, 3, "2023-08-24", "B"],
+    [5, 4, "2024-08-10", null],
+    [6, 2, null, null],
+    [7, 5, null, "A"]]},
+ "cases": [
+  {"name": "number_the_rows_of_each_group",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", "author", {"n": {"window": ["rank"], "per": ["author"], "order_by": [["pages", "desc"], ["id"]]}}], "order_by": [["id"]]}}]},
+  {"name": "number_every_row",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"n": {"window": ["rank"], "order_by": [["title"]]}}], "order_by": [["n"]]}}]},
+  {"name": "a_tie_shares_a_place_until_the_key_breaks_it",
+   "about": "Norwegian Wood and After Dark both have 296 pages. After two rows in 4th place, the next is 6th.",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"place": {"window": ["rank"], "order_by": [["pages", "desc"]]}}, {"n": {"window": ["rank"], "order_by": [["pages", "desc"], ["id"]]}}], "order_by": [["n"]]}}]},
+  {"name": "the_row_before_and_the_row_after",
+   "about": "The first row has none before it, and the last none after, so each is NULL.",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"before": {"window": ["previous", "title"], "per": ["author"], "order_by": [["id"]]}}, {"after": {"window": ["next", "title"], "per": ["author"], "order_by": [["id"]]}}, {"two_before": {"window": ["previous", "pages", 2], "order_by": [["id"]]}}, {"nine_after": {"window": ["next", "pages", 9], "order_by": [["id"]]}}], "order_by": [["id"]]}}]},
+  {"name": "a_running_total",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"so_far": {"window": ["sum", "pages"], "order_by": [["id"]]}}, {"average": {"window": ["avg", "pages"], "order_by": [["id"]]}}, {"longest": {"window": ["max", "pages"], "order_by": [["id"]]}}], "order_by": [["id"]]}}]},
+  {"name": "a_running_total_through_two_reads_on_one_day",
+   "about": "Reads 3 and 4 finished on the same day, and the id puts one first.",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", "finished_at", {"so_far": {"window": ["count", "*"], "order_by": [["finished_at"], ["id"]]}}], "order_by": [["id"]]}}]},
+  {"name": "a_running_total_for_each_group",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"so_far": {"window": ["sum", "pages"], "per": ["author"], "order_by": [["id"]]}}], "order_by": [["id"]]}}]},
+  {"name": "a_total_beside_every_row",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"by_author": {"window": ["sum", "pages"], "per": ["author"]}}, {"books": {"window": ["count", "*"]}}], "order_by": [["id"]]}}]},
+  {"name": "a_total_of_rows_alike_in_two_columns",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", {"n": {"window": ["count", "*"], "per": ["shelf", "finished_at"]}}], "order_by": [["id"]]}}]},
+  {"name": "arithmetic_with_a_window",
+   "about": "The days since the read before, and each book's part of its author's pages.",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", {"days": ["finished_at", "-", {"window": ["previous", "finished_at"], "order_by": [["finished_at"], ["id"]]}]}], "where": [["finished_at", "is not", null]], "order_by": [["id"]]}},
+    {"read": {"table": "books", "select": ["title", {"part": [["pages", "*", 100], "/", {"window": ["sum", "pages"], "per": ["author"]}]}], "order_by": [["id"]]}}]},
+  {"name": "totals_over_a_window_skip_null",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", {"finished": {"window": ["count", "finished_at"], "order_by": [["id"]]}}, {"latest": {"window": ["max", "finished_at"], "per": ["shelf"]}}], "order_by": [["id"]]}}]},
+  {"name": "null_is_one_group_and_one_place",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", {"n": {"window": ["rank"], "per": ["shelf"], "order_by": [["id"]]}}, {"place": {"window": ["rank"], "order_by": [["finished_at"]]}}, {"first": {"window": ["rank"], "order_by": [["finished_at", "desc", "first"]]}}], "order_by": [["id"]]}}]},
+  {"name": "a_window_reads_the_rows_that_where_leaves",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"n": {"window": ["rank"], "order_by": [["id"]]}}], "where": [["pages", "<", 500]], "order_by": [["id"]]}}]},
+  {"name": "a_window_runs_before_limit",
+   "about": "Two rows come back, and each says there are 6.",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"of": {"window": ["count", "*"]}}], "order_by": [["id"]], "limit": 2, "offset": 1}}]},
+  {"name": "a_window_in_a_query_used_as_a_table",
+   "steps": [
+    {"read": {"table": "numbered", "with": {"numbered": {"table": "books", "select": ["id", "title", {"n": {"window": ["rank"], "per": ["author"], "order_by": [["pages", "desc"], ["id"]]}}]}}, "select": ["title"], "where": [["n", "=", 1]], "order_by": [["id"]]}}]},
+  {"name": "rank_the_groups",
+   "steps": [
+    {"read": {"table": "books", "group_by": ["author"], "aggregate": {"books": ["count", "*"], "pages": ["sum", "pages"]}, "select": ["author", {"place": {"window": ["rank"], "order_by": [["books", "desc"]]}}, {"of_all": ["pages", "/", {"window": ["sum", "pages"]}]}], "order_by": [["author"]]}}]},
+  {"name": "sort_by_a_window",
+   "steps": [
+    {"read": {"table": "books", "select": ["title"], "order_by": [[{"window": ["count", "*"], "per": ["author"]}, "desc"], ["id"]]}}]},
+  {"name": "a_window_of_joined_rows",
+   "steps": [
+    {"read": {"table": "reads", "joins": [{"table": "books", "on": ["reads.book_id", "books.id"]}], "select": ["books.title", {"time": {"window": ["rank"], "per": ["books.author"], "order_by": [["reads.id"]]}}], "order_by": [["reads.id"]]}}]},
+  {"name": "a_window_with_the_name_of_a_column",
+   "steps": [
+    {"read": {"table": "books", "select": ["id", {"title": {"window": ["previous", "title"], "order_by": [["id"]]}}], "order_by": [["id"]]}},
+    {"read": {"table": "books", "select": ["id", {"pages": {"window": ["rank"], "order_by": [["pages"], ["id"]]}}], "order_by": [["pages"]]}}]},
+  {"name": "a_window_by_a_function",
+   "steps": [
+    {"read": {"table": "reads", "select": ["id", {"in_year": {"window": ["count", "*"], "per": [["year", "finished_at"]]}}], "order_by": [["id"]]}}]},
+  {"name": "a_window_and_a_limit_for_each_group",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"n": {"window": ["rank"], "order_by": [["id"]]}}], "order_by": [["pages", "desc"], ["id"]], "limit_per": [1, ["author"]]}}]},
+  {"name": "a_window_over_no_rows",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"n": {"window": ["rank"], "order_by": [["id"]]}}, {"of": {"window": ["count", "*"]}}], "where": [["pages", ">", 9000]], "order_by": [["id"]]}}]},
+  {"name": "a_median_beside_every_row",
+   "about": "PostgreSQL takes no median here.",
+   "shows": ["any-total-over-a-window"],
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"middle": {"window": ["percentile", "pages", "0.5"], "per": ["author"]}}], "order_by": [["id"]]}}]},
+  {"name": "keep_the_first_of_each_group",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"place": {"window": ["rank"], "per": ["author"], "order_by": [["pages", "desc"]]}}], "keep": [["place", "=", 1]], "order_by": [["id"]]}}]},
+  {"name": "keep_runs_after_a_total_and_where_before_it",
+   "about": "The part is of all 6 books, and then of the 3 that where leaves.",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"part": ["pages", "/", {"window": ["sum", "pages"]}]}], "keep": [["pages", ">", 400]], "order_by": [["id"]]}},
+    {"read": {"table": "books", "select": ["title", {"part": ["pages", "/", {"window": ["sum", "pages"]}]}], "where": [["pages", ">", 400]], "order_by": [["id"]]}}]},
+  {"name": "keep_an_authors_longest_only_if_it_is_short",
+   "about": "With where, a shorter book would become its author's longest.",
+   "steps": [
+    {"read": {"table": "books", "select": ["title"], "keep": [[{"window": ["rank"], "per": ["author"], "order_by": [["pages", "desc"]]}, "=", 1], ["pages", "<", 700]], "order_by": [["id"]]}}]},
+  {"name": "keep_the_books_longer_than_their_authors_average",
+   "steps": [
+    {"read": {"table": "books", "select": ["title"], "keep": [["pages", ">", {"call": {"window": ["avg", "pages"], "per": ["author"]}}]], "order_by": [["id"]]}},
+    {"read": {"table": "books", "select": ["title", {"average": {"window": ["avg", "pages"], "per": ["author"]}}], "keep": [["pages", ">", {"col": "average"}]], "order_by": [["id"]]}},
+    {"read": {"table": "books", "select": ["title", {"average": {"window": ["avg", "pages"], "per": ["author"]}}], "keep": [["pages", ">", {"call": ["average", "+", 100]}]], "order_by": [["id"]]}}]},
+  {"name": "keep_by_the_row_before",
+   "about": "The first row has none before it, so it is in neither of the first two.",
+   "steps": [
+    {"read": {"table": "books", "select": ["id", {"before": {"window": ["previous", "pages"], "order_by": [["id"]]}}], "keep": [["before", ">", {"col": "pages"}]], "order_by": [["id"]]}},
+    {"read": {"table": "books", "select": ["id", {"before": {"window": ["previous", "pages"], "order_by": [["id"]]}}], "keep": [["before", "<", 500]], "order_by": [["id"]]}},
+    {"read": {"table": "books", "select": ["id", {"before": {"window": ["previous", "pages"], "order_by": [["id"]]}}], "keep": [["before", "is", null]], "order_by": [["id"]]}}]},
+  {"name": "keep_any_of",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"place": {"window": ["rank"], "order_by": [["pages", "desc"]]}}], "keep": [{"any_of": [["place", "=", 1], {"all_of": [["place", ">", 3], ["title", "contains", "Dark"]]}]}], "order_by": [["id"]]}}]},
+  {"name": "keep_runs_before_limit",
+   "steps": [
+    {"read": {"table": "books", "select": ["title", {"place": {"window": ["rank"], "per": ["author"], "order_by": [["pages", "desc"]]}}], "keep": [["place", "=", 2]], "order_by": [["id"]], "limit": 1}},
+    {"read": {"table": "books", "select": ["title", {"place": {"window": ["rank"], "order_by": [["pages", "desc"]]}}], "keep": [["place", ">", 1]], "order_by": [["pages", "desc"], ["id"]], "limit_per": [1, ["author"]]}}]},
+  {"name": "keep_some_groups",
+   "steps": [
+    {"read": {"table": "books", "group_by": ["author"], "aggregate": {"books": ["count", "*"]}, "select": ["author", {"place": {"window": ["rank"], "order_by": [["books", "desc"]]}}], "keep": [["place", "=", 1]], "order_by": [["author"]]}},
+    {"read": {"table": "books", "group_by": ["author"], "aggregate": {"books": ["count", "*"]}, "select": ["author", {"of": {"window": ["count", "*"]}}], "keep": [["books", ">=", 2]], "order_by": [["author"]]}}]},
+  {"name": "keep_by_a_query",
+   "steps": [
+    {"read": {"table": "books", "select": ["title"], "keep": [["pages", ">", {"query": {"table": "books", "select": ["average"], "aggregate": {"average": ["avg", "pages"]}}}]], "order_by": [["id"]]}}]},
+  {"name": "keep_by_a_name_that_is_also_a_column",
+   "about": "The name from select comes first, as in order_by.",
+   "steps": [
+    {"read": {"table": "books", "select": ["id", {"pages": {"window": ["rank"], "order_by": [["pages", "desc"]]}}], "keep": [["pages", "=", 1]], "order_by": [["id"]]}}]},
+  {"name": "keep_joined_rows",
+   "steps": [
+    {"read": {"table": "reads", "joins": [{"table": "books", "on": ["reads.book_id", "books.id"]}], "select": ["books.title", {"time": {"window": ["rank"], "per": ["books.id"], "order_by": [["reads.id"]]}}], "keep": [["time", "=", 2], ["books.pages", ">", 500]], "order_by": [["reads.id"]]}}]},
+  {"name": "select_reads_a_name_it_gives",
+   "about": "SQL needs the average written out twice, or a query around it.",
+   "steps": [
+    {"read": {"table": "books",
+      "select": ["title", {"average": {"window": ["avg", "pages"], "per": ["author"]}}, {"longer_by": ["pages", "-", "average"]}],
+      "order_by": [["id"]]}}]},
+  {"name": "select_reads_a_name_given_later",
+   "steps": [
+    {"read": {"table": "books",
+      "select": ["title", {"longer_by": ["pages", "-", "average"]}, {"average": {"window": ["avg", "pages"], "per": ["author"]}}],
+      "order_by": [["id"]]}}]},
+  {"name": "select_reads_a_name_through_another",
+   "steps": [
+    {"read": {"table": "books",
+      "select": ["title", {"twice": ["one_more", "*", 2]}, {"thrice": ["twice", "+", "one_more"]}, {"one_more": ["pages", "+", 1]}],
+      "order_by": [["id"]]}}]},
+  {"name": "a_window_reads_a_name",
+   "steps": [
+    {"read": {"table": "books",
+      "select": ["title", {"half": ["pages", "/", 2]}, {"place": {"window": ["rank"], "order_by": [["half", "desc"]]}}, {"halves": {"window": ["sum", "half"]}}],
+      "keep": [["place", "<=", 3]],
+      "order_by": [["id"]]}}]},
+  {"name": "a_column_named_for_itself",
+   "about": "pages= reads the column, and keep reads the new pages.",
+   "steps": [
+    {"read": {"table": "books",
+      "select": ["title", {"pages": ["pages", "+", 1]}],
+      "keep": [["pages", ">", 300]],
+      "order_by": [["id"]]}}]},
+  {"name": "sort_by_arithmetic_on_a_name",
+   "steps": [
+    {"read": {"table": "books",
+      "select": ["title", {"average": {"window": ["avg", "pages"], "per": ["author"]}}],
+      "order_by": [[["pages", "-", "average"], "desc"], ["id"]]}}]},
+  {"name": "a_name_from_totals",
+   "steps": [
+    {"read": {"table": "books",
+      "select": ["author", {"each": ["pages", "/", "books"]}, {"more": ["each", "+", 1]}, {"place": {"window": ["rank"], "order_by": [["each", "desc"]]}}],
+      "group_by": ["author"],
+      "aggregate": {"pages": ["sum", "pages"], "books": ["count", "*"]},
+      "order_by": [["author"]]}}]}]}

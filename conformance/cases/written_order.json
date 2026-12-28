@@ -1,0 +1,285 @@
+{"tables": [
+  {"name": "books", "primary_key": ["id"], "columns": [{"name": "id", "type": "int"}, {"name": "title", "type": "text"}, {"name": "author", "type": "text"}, {"name": "pages", "type": "int"}]},
+  {"name": "reads", "primary_key": ["id"], "foreign_keys": {"book_id": ["books", "id"]}, "columns": [{"name": "id", "type": "int"}, {"name": "book_id", "type": "int"}, {"name": "finished_at", "type": "date", "nullable": true}, {"name": "shelf", "type": "text", "nullable": true}]}],
+ "rows": {
+  "books": [
+    [1, "Lonesome Dove", "Larry McMurtry", 843],
+    [2, "The Last Picture Show", "Larry McMurtry", 280],
+    [3, "Kafka on the Shore", "Haruki Murakami", 467],
+    [4, "Norwegian Wood", "Haruki Murakami", 296],
+    [5, "After Dark", "Haruki Murakami", 296],
+    [6, "The Morning Star", "Karl Ove Knausgård", 666]],
+  "reads": [
+    [1, 1, "2021-09-06", "A"],
+    [2, 1, "2023-07-02", "A"],
+    [3, 6, "2023-08-24", "B"],
+    [4, 3, "2023-08-24", "B"],
+    [5, 4, "2024-08-10", null],
+    [6, 2, null, null],
+    [7, 5, null, "A"]]},
+ "cases": [
+  {"name": "where_after_limit_filters_the_rows_left",
+   "about": "Two of the three longest books are by someone else, so one is left. The where comes first in the second query, and all three are by Haruki Murakami.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["pages", "desc"]},
+        {"order_by": ["id"]},
+        {"limit": 3},
+        {"where": ["author", "=", "Haruki Murakami"]},
+        {"select": ["title"]}]}},
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["pages", "desc"]},
+        {"order_by": ["id"]},
+        {"where": ["author", "=", "Haruki Murakami"]},
+        {"limit": 3},
+        {"select": ["title"]}]}}]},
+  {"name": "where_comes_between_two_limits",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["id"]},
+        {"limit": 5},
+        {"where": ["author", "=", "Haruki Murakami"]},
+        {"limit": 2},
+        {"select": ["title"]}]}}]},
+  {"name": "order_by_after_limit_sorts_the_rows_left",
+   "about": "The three longest books, by title.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["pages", "desc"]},
+        {"order_by": ["id"]},
+        {"limit": 3},
+        {"order_by": ["title"]},
+        {"order_by": ["id"]},
+        {"select": ["title", "pages"]}]}}]},
+  {"name": "the_order_before_a_limit_lasts_until_another",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["pages", "desc"]},
+        {"order_by": ["id"]},
+        {"limit": 4},
+        {"where": ["pages", "<", 800]},
+        {"select": ["title"]}]}}]},
+  {"name": "a_limit_beside_an_offset_is_one_page",
+   "about": "The page skips its rows first, whichever is written first. A step between the two makes them run in turn.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["id"]},
+        {"limit": 2},
+        {"offset": 1},
+        {"select": ["id"]}]}},
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["id"]},
+        {"offset": 1},
+        {"limit": 2},
+        {"select": ["id"]}]}},
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["id"]},
+        {"limit": 2},
+        {"select": ["id"]},
+        {"offset": 1}]}}]},
+  {"name": "a_limit_of_a_limit",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["id"]},
+        {"limit": 3},
+        {"limit": 5},
+        {"select": ["id"]}]}},
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["id"]},
+        {"limit": 5},
+        {"limit": 3},
+        {"offset": 1},
+        {"select": ["id"]}]}}]},
+  {"name": "where_filters_the_rows_and_then_the_groups",
+   "about": "Books over 290 pages, and then authors with two of them.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"where": ["pages", ">", 290]},
+        {"group_by": ["author"]},
+        {"aggregate": {"books": ["count", "*"], "pages": ["sum", "pages"]}},
+        {"where": ["books", ">=", 2]}]}}]},
+  {"name": "where_between_group_by_and_aggregate_filters_the_rows",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"group_by": ["author"]},
+        {"where": ["pages", ">", 290]},
+        {"aggregate": {"books": ["count", "*"]}},
+        {"order_by": ["author"]}]}}]},
+  {"name": "add_up_the_rows_a_limit_left",
+   "about": "The pages of the two longest books, and not of all six.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["pages", "desc"]},
+        {"order_by": ["id"]},
+        {"limit": 2},
+        {"aggregate": {"pages": ["sum", "pages"]}}]}}]},
+  {"name": "a_total_of_totals",
+   "about": "How many authors there are, and the most books that one of them wrote.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"group_by": ["author"]},
+        {"aggregate": {"books": ["count", "*"]}},
+        {"aggregate": {"authors": ["count", "*"], "most": ["max", "books"]}}]}}]},
+  {"name": "group_the_groups",
+   "about": "How many authors have written each number of books.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"group_by": ["author"]},
+        {"aggregate": {"books": ["count", "*"]}},
+        {"group_by": ["books"]},
+        {"aggregate": {"authors": ["count", "*"]}},
+        {"order_by": ["books"]}]}}]},
+  {"name": "count_the_rows_at_that_point",
+   "steps": [
+    {"query": {"table": "books", "count": true, "steps": [
+        {"group_by": ["author"]}]}},
+    {"query": {"table": "books", "count": true, "steps": [
+        {"order_by": ["id"]},
+        {"limit": 4},
+        {"where": ["author", "=", "Haruki Murakami"]}]}},
+    {"query": {"table": "books", "count": true, "steps": [
+        {"join": {"table": "reads", "on": ["reads.book_id", "books.id"], "kind": "left"}}]}},
+    {"query": {"table": "books", "count": true, "steps": [
+        {"select": ["author", {"place": {"window": ["rank"], "per": ["author"], "order_by": [["pages", "desc"], ["id"]]}}]},
+        {"where": ["place", "=", 1]}]}}]},
+  {"name": "where_reads_a_name_that_select_gave",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"select": ["title", {"length": "pages"}]},
+        {"where": ["length", ">", 400]},
+        {"order_by": ["length"]}]}}]},
+  {"name": "where_and_order_by_read_a_column_that_select_left_out",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"select": ["title"]},
+        {"where": ["pages", ">", 290]},
+        {"order_by": ["id"]}]}}]},
+  {"name": "a_name_that_was_a_column_is_the_new_one_from_there",
+   "about": "The first order reads the column, and the where reads the name.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"where": ["pages", "<", 500]},
+        {"order_by": ["pages"]},
+        {"order_by": ["id"]},
+        {"select": ["title", {"pages": {"window": ["rank"], "order_by": [["pages", "desc"], ["id"]]}}]},
+        {"where": ["pages", ">", 1]}]}}]},
+  {"name": "keep_the_first_of_each_author",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"select": ["title", "author", {"place": {"window": ["rank"], "per": ["author"], "order_by": [["pages", "desc"], ["id"]]}}]},
+        {"where": ["place", "=", 1]},
+        {"order_by": ["title"]}]}}]},
+  {"name": "rank_the_rows_that_a_where_leaves",
+   "about": "Where after the rank keeps its place among six books, and where before it ranks three.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"select": ["id", "author", {"place": {"window": ["rank"], "order_by": [["pages", "desc"], ["id"]]}}]},
+        {"where": ["author", "=", "Haruki Murakami"]},
+        {"order_by": ["place"]}]}},
+    {"query": {"table": "books", "steps": [
+        {"where": ["author", "=", "Haruki Murakami"]},
+        {"select": ["id", "author", {"place": {"window": ["rank"], "order_by": [["pages", "desc"], ["id"]]}}]},
+        {"order_by": ["place"]}]}}]},
+  {"name": "rank_the_rows_that_a_limit_leaves",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": ["id"]},
+        {"limit": 3},
+        {"select": ["title", {"place": {"window": ["rank"], "order_by": [["pages", "desc"], ["id"]]}}]}]}}]},
+  {"name": "where_takes_a_window_function",
+   "about": "Books longer than their author's average, and then the ones longer than the average of those.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"where": ["pages", ">", {"call": {"window": ["avg", "pages"], "per": ["author"]}}]},
+        {"order_by": ["id"]},
+        {"select": ["title"]}]}},
+    {"query": {"table": "books", "steps": [
+        {"where": ["pages", ">", {"call": {"window": ["avg", "pages"], "per": ["author"]}}]},
+        {"where": ["pages", ">=", {"call": {"window": ["avg", "pages"]}}]},
+        {"order_by": ["id"]},
+        {"select": ["title"]}]}}]},
+  {"name": "a_second_select_reads_the_first",
+   "about": "Rank the authors' averages, which are worked out from the books.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"select": ["title", "id", {"average": {"window": ["avg", "pages"], "per": ["author"]}}]},
+        {"select": ["title", {"place": {"window": ["rank"], "order_by": [["average", "desc"]]}}]},
+        {"order_by": ["title"]}]}}]},
+  {"name": "sort_by_a_window_and_then_filter",
+   "about": "The rank is the one among all six books.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"order_by": [{"window": ["rank"], "order_by": [["pages", "desc"], ["id"]]}, "desc"]},
+        {"order_by": ["id"]},
+        {"where": ["pages", "<", 500]},
+        {"limit": 2},
+        {"select": ["title"]}]}}]},
+  {"name": "join_the_rows_a_limit_leaves",
+   "about": "The two newest reads, and then their books.",
+   "steps": [
+    {"query": {"table": "reads", "steps": [
+        {"where": ["finished_at", "is not", null]},
+        {"order_by": ["finished_at", "desc"]},
+        {"order_by": ["id", "desc"]},
+        {"limit": 2},
+        {"join": {"table": "books", "on": ["reads.book_id", "books.id"]}},
+        {"select": ["books.title", "reads.finished_at"]}]}}]},
+  {"name": "join_groups_to_a_table",
+   "about": "How often each book was read, with its title.",
+   "steps": [
+    {"query": {"table": "reads", "steps": [
+        {"group_by": ["book_id"]},
+        {"aggregate": {"times": ["count", "*"]}},
+        {"join": {"table": "books", "on": ["reads.book_id", "books.id"]}},
+        {"order_by": ["books.id"]},
+        {"select": ["books.title", "times"]}]}}]},
+  {"name": "where_before_a_left_join",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"where": ["pages", ">", 400]},
+        {"join": {"table": "reads", "on": ["reads.book_id", "books.id"], "kind": "left"}},
+        {"order_by": ["books.id"]},
+        {"order_by": ["reads.id"]},
+        {"select": ["books.title", "reads.id"]}]}}]},
+  {"name": "where_before_a_full_join_and_after_it",
+   "about": "Before the join, a read of a short book comes back with no book beside it. After the join, it doesn't come back.",
+   "steps": [
+    {"query": {"table": "books", "steps": [
+        {"where": ["pages", ">", 400]},
+        {"join": {"table": "reads", "on": ["reads.book_id", "books.id"], "kind": "full"}},
+        {"order_by": ["reads.id"]},
+        {"select": ["reads.id", "books.title"]}]}},
+    {"query": {"table": "books", "steps": [
+        {"join": {"table": "reads", "on": ["reads.book_id", "books.id"], "kind": "full"}},
+        {"where": ["books.pages", ">", 400]},
+        {"order_by": ["reads.id"]},
+        {"select": ["reads.id", "books.title"]}]}}]},
+  {"name": "a_joined_column_goes_without_its_table_once_selected",
+   "steps": [
+    {"query": {"table": "reads", "steps": [
+        {"join": {"table": "books", "on": ["reads.book_id", "books.id"]}},
+        {"select": ["books.title", "reads.id", {"book": "books.id"}]},
+        {"where": ["title", "!=", "Lonesome Dove"]},
+        {"order_by": ["title"]},
+        {"select": ["title", "book"]}]}},
+    {"query": {"table": "reads", "steps": [
+        {"join": {"table": "books", "on": ["reads.book_id", "books.id"]}},
+        {"group_by": ["books.author"]},
+        {"aggregate": {"reads": ["count", "*"]}},
+        {"where": ["author", "!=", "Larry McMurtry"]},
+        {"order_by": ["books.author"]}]}}]},
+  {"name": "the_newest_of_each_and_then_the_newest_of_those",
+   "steps": [
+    {"query": {"table": "reads", "steps": [
+        {"order_by": ["finished_at", "desc"]},
+        {"order_by": ["id", "desc"]},
+        {"limit_per": [1, ["book_id"]]},
+        {"limit": 3},
+        {"select": ["id", "book_id"]}]}},
+    {"query": {"table": "reads", "steps": [
+        {"order_by": ["finished_at", "desc"]},
+        {"order_by": ["id", "desc"]},
+        {"limit_per": [1, ["shelf"]]},
+        {"where": ["shelf", "is not", null]},
+        {"order_by": ["shelf"]},
+        {"select": ["id", "shelf"]}]}}]}]}
